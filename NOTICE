@@ -7,3 +7,10 @@ See LICENSE for the full text.
 
 If you distribute a modified version, keep this notice and state that you changed it, as section 5
 of the license requires.
+
+Folio for macOS
+Modified on 2026-12-19 by HapochkaV. Independent fork of Koimsurai/Arke 0.14.0.
+Changes include the macOS port, application identity, interface, documentation and packaging.
+Upstream https://github.com/Koimsurai/Arke
+Corresponding source https://github.com/HapochkaV/Folio
+GNU AGPL version 3 only. Distributed without warranty. See LICENSE.

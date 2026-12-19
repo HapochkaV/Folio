@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Folio</title>
+  <defs>
+    <linearGradient id="ink" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#303865"/><stop offset="1" stop-color="#11142e"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2=".5" y2="1">
+      <stop stop-color="#b2fff0"/><stop offset="1" stop-color="#34dbc7"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="188" fill="url(#ink)"/>
+  <path fill="url(#paper)" d="M297 766V387c0-74 56-127 127-127h322c0 93-60 160-157 160H458v187c0 94-66 159-161 159Z"/>
+  <path fill="#fff" d="M501 620V473h181c0 84-58 147-146 147Z"/>
+</svg>
