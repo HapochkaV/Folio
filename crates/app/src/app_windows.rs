@@ -471,10 +471,12 @@ fn open_workspace_window(
             // The title bar is drawn by us (the frame's top bar); the system keeps only the border
             // and snap layouts.
             titlebar: Some(TitlebarOptions {
-                title: Some("Arke".into()),
+                title: Some(crate::build_info::DISPLAY_NAME.into()),
                 appears_transparent: true,
-                ..Default::default()
+                traffic_light_position: cfg!(target_os = "macos")
+                    .then(|| gpui::point(gpui::px(14.), theme::h_bar() / 2. - gpui::px(7.))),
             }),
+            app_owns_titlebar_drag: cfg!(target_os = "macos"),
             window_decorations: Some(crate::chrome::DECORATIONS),
             focus: start.focus,
             app_id: window_app_id(),

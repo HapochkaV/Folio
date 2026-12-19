@@ -8,9 +8,15 @@ use crate::explorer::Explorer;
 use crate::settings::SettingsStore;
 use crate::theme;
 
+#[cfg(target_os = "macos")]
+pub(super) const FOLIO_ACCENT: u32 = 0x00a6_98;
+
 /// Actual accent color for the setting; `None` is the default Arke orange.
 pub(crate) fn chosen_accent(accent: crate::settings::Accent) -> Option<u32> {
     match accent {
+        #[cfg(target_os = "macos")]
+        crate::settings::Accent::Arke => Some(FOLIO_ACCENT),
+        #[cfg(not(target_os = "macos"))]
         crate::settings::Accent::Arke => None,
         // Fall back to the default if the system color cannot be read.
         crate::settings::Accent::Windows => crate::platform::sys::system_accent(),

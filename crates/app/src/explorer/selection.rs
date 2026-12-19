@@ -785,6 +785,11 @@ impl Explorer {
         if self.hold_open_for_rename(&path, is_dir) {
             return;
         }
+        #[cfg(target_os = "macos")]
+        if is_dir && arke_platform::macos::is_bundle(&path) {
+            self.open_file(path, cx);
+            return;
+        }
         if is_dir {
             self.navigate(path, NavKind::New, cx);
         } else {

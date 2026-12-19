@@ -51,16 +51,6 @@ pub(crate) fn admin_helper(args: &[String]) -> Option<std::process::ExitCode> {
     super::admin::helper(args)
 }
 
-/// Tests: sets a file's or folder's access and change times to `when` (Linux keeps no creation
-/// time one can set).
-#[cfg(test)]
-pub(crate) fn set_file_times(path: &std::path::Path, when: SystemTime) -> std::io::Result<()> {
-    let times = std::fs::FileTimes::new()
-        .set_accessed(when)
-        .set_modified(when);
-    std::fs::File::open(path)?.set_times(times)
-}
-
 /// The current time and the local time zone's offset, for date filters in global search.
 pub(crate) fn clock() -> arke_core::index_query::Clock {
     let now = SystemTime::now()

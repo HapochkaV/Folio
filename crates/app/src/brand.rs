@@ -11,6 +11,10 @@ use crate::theme;
 
 static SMALL: LazyLock<Arc<Image>> =
     LazyLock::new(|| png(include_bytes!("../assets/brand/arke-32.png")));
+#[cfg(target_os = "macos")]
+static LARGE: LazyLock<Arc<Image>> =
+    LazyLock::new(|| png(include_bytes!("../assets/brand/folio-128.png")));
+#[cfg(not(target_os = "macos"))]
 static LARGE: LazyLock<Arc<Image>> =
     LazyLock::new(|| png(include_bytes!("../assets/brand/arke-96.png")));
 
@@ -21,6 +25,10 @@ fn png(bytes: &'static [u8]) -> Arc<Image> {
 /// Sidebar mark: 16 px, centered on the sidebar's icon column (the Home row and the tree icons
 /// below it), with a little more room before the back button than between the nav buttons.
 pub(crate) fn sidebar_mark() -> impl IntoElement {
+    if cfg!(target_os = "macos") {
+        // Keep a 84 pt leading inset for AppKit. The parent supplies the first 8–12 pt.
+        return div().w(gpui::px(76.)).flex_none();
+    }
     div()
         .flex_none()
         .ml(theme::s_4())

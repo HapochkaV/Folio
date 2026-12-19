@@ -45,8 +45,12 @@ const TAB_STOPS: &[&str] = &[
 /// Command palette rows for recently run commands.
 const RECENT_MAX: usize = 8;
 
-/// The system the keys are spelled for (Arke runs on Windows only).
-const OS: OperatingSystem = OperatingSystem::Windows;
+/// The system the keys are spelled for.
+const OS: OperatingSystem = if cfg!(target_os = "macos") {
+    OperatingSystem::Mac
+} else {
+    OperatingSystem::Windows
+};
 
 pub(crate) struct Command {
     /// Stable name, stored in settings.
@@ -533,7 +537,15 @@ pub(crate) fn keys_of(command: &Command, overrides: &Overrides) -> Vec<String> {
 
 /// The key shown for `command`: its first one.
 pub(crate) fn shown_key(command: &Command, overrides: &Overrides, cx: &App) -> Option<String> {
-    keys_of(command, overrides).first().map(|k| display(k, cx))
+    let keys = keys_of(command, overrides);
+    let key = keys.first()?;
+    #[cfg(target_os = "macos")]
+    if !overrides.contains_key(command.id)
+        && let Some(alias) = mac_alias(key)
+    {
+        return Some(display(&alias, cx));
+    }
+    Some(display(key, cx))
 }
 
 /// The key command `id` has now, as shown, for a text that names it (`None`: the user cleared
@@ -614,7 +626,14 @@ fn display_with(chord: &str, map: impl FnOnce(Keystroke) -> KeybindingKeystroke)
     for (on, name) in [
         (m.control, "Ctrl+"),
         (m.alt, "Alt+"),
-        (m.platform, "Win+"),
+        (
+            m.platform,
+            if cfg!(target_os = "macos") {
+                "⌘"
+            } else {
+                "Win+"
+            },
+        ),
         (m.shift, "Shift+"),
     ] {
         if on {
@@ -757,12 +776,80 @@ pub(crate) fn palette_order(recent: &[String]) -> Vec<&'static Command> {
 
 // --- Key map ---
 
+#[cfg(target_os = "macos")]
+gpui::actions!(mac, [QuitFolio, HideFolio, AboutFolio]);
+
+#[cfg(target_os = "macos")]
+pub(crate) fn mac_menu(cx: &mut App) {
+    use gpui::{Menu, MenuItem};
+    let name = crate::build_info::DISPLAY_NAME;
+    cx.on_action(|_: &QuitFolio, cx| {
+        crate::update_quiet::quit(crate::update_quiet::QuitReason::User, cx)
+    });
+    cx.on_action(|_: &HideFolio, cx| cx.hide());
+    cx.set_menus([Menu::new(name).items([
+        MenuItem::action(t!("mac.about").into_owned(), AboutFolio),
+        MenuItem::separator(),
+        MenuItem::action(t!("mac.hide").into_owned(), HideFolio),
+        MenuItem::separator(),
+        MenuItem::action(t!("tray.quit").into_owned(), QuitFolio),
+    ])]);
+}
+
+/// Native aliases alongside Arke's defaults. Avoid reserved system shortcuts and
+/// never translate Ctrl+D (Delete) to Finder's Duplicate shortcut.
+#[cfg(target_os = "macos")]
+pub(crate) fn mac_alias(key: &str) -> Option<String> {
+    match key {
+        "alt-up" => Some("cmd-up".into()),
+        "alt-left" => Some("cmd-[".into()),
+        "alt-right" => Some("cmd-]".into()),
+        "ctrl-a" | "ctrl-c" | "ctrl-v" | "ctrl-x" | "ctrl-z" | "ctrl-b" | "ctrl-n" | "ctrl-w"
+        | "ctrl-t" | "ctrl-l" | "ctrl-r" | "ctrl-f" | "ctrl-k" | "ctrl-shift-f"
+        | "ctrl-shift-p" | "ctrl-shift-t" | "ctrl-shift-z" | "ctrl-shift-n" | "ctrl-shift-c"
+        | "ctrl-shift-v" | "ctrl-shift-1" | "ctrl-shift-2" | "ctrl-shift-3" | "ctrl-shift-4"
+        | "ctrl-shift-5" | "ctrl-shift-6" | "ctrl-shift-9" => {
+            Some(key.replacen("ctrl-", "cmd-", 1))
+        }
+        _ => None,
+    }
+}
+
 /// Every default binding.
 pub(crate) fn bind_defaults(cx: &mut App) {
     crate::text_input::bind_keys(cx);
     crate::explorer::bind_keys(cx);
     crate::workspace::bind_keys(cx);
     crate::palette::bind_keys(cx);
+    #[cfg(target_os = "macos")]
+    {
+        // Preserve the predicates, including text inputs which must win over file operations.
+        let map = cx.key_bindings();
+        let aliases: Vec<_> = map
+            .borrow()
+            .bindings()
+            .filter_map(|binding| {
+                let [key] = binding.keystrokes() else {
+                    return None;
+                };
+                let alias = mac_alias(&key.unparse(OS))?;
+                KeyBinding::load(
+                    &alias,
+                    binding.action().boxed_clone(),
+                    binding.predicate(),
+                    false,
+                    binding.action_input(),
+                    cx,
+                )
+                .ok()
+            })
+            .collect();
+        cx.bind_keys(aliases);
+        cx.bind_keys([
+            KeyBinding::new("cmd-q", QuitFolio, None),
+            KeyBinding::new("cmd-h", HideFolio, None),
+        ]);
+    }
 }
 
 /// Whether `binding` is one of the default keys of `command`, which new keys replace.
@@ -771,10 +858,13 @@ fn replaces(command: &Command, binding: &KeyBinding) -> bool {
         return false;
     };
     binding.action().partial_eq(&*command.action())
-        && command
-            .keys
-            .iter()
-            .any(|k| canonical(k).is_some_and(|k| k == key.unparse(OS)))
+        && command.keys.iter().any(|k| {
+            #[cfg(target_os = "macos")]
+            if mac_alias(k).is_some_and(|alias| alias == key.unparse(OS)) {
+                return true;
+            }
+            canonical(k).is_some_and(|k| k == key.unparse(OS))
+        })
 }
 
 /// The key map with `overrides` applied: bindings of changed commands are replaced.

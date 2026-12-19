@@ -97,6 +97,14 @@ impl Render for Workspace {
         // nothing of it is built otherwise.
         let editor = self.render_layout_editor(window, cx);
         let root = div().id("workspace").key_context("Workspace");
+        // GPUI is already dispatching the menu action inside this window. Handle the
+        // action here, alongside OpenSettings, without borrowing the window a second time.
+        #[cfg(target_os = "macos")]
+        let root = root.on_action(cx.listener(
+            |this, _: &crate::commands::AboutFolio, window, cx| {
+                this.open_about(window, cx);
+            },
+        ));
         // Where no place under the pointer takes a drop, the drag card and the cursor of a drag
         // from another program say so.
         crate::explorer::report_nothing(root, crate::explorer::drop_policy::Target::Nothing)

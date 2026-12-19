@@ -133,3 +133,7 @@ workspace = true
 # can't see in the source.
 [package.metadata.cargo-shear]
 ignored = ["windows-core"]
+
+# Metal compiles GPUI's shaders on the device, including on Xcode without the optional offline tools.
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { workspace = true, features = ["runtime_shaders", "font-kit"] }

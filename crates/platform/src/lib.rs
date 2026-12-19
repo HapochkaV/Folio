@@ -85,3 +85,8 @@ pub enum DriveEvent {
         to: std::path::PathBuf,
     },
 }
+
+#[cfg(target_os = "macos")]
+pub mod macos;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod unix;

@@ -305,6 +305,31 @@ pub(crate) fn debug_assert_not_ui_thread(op: &str, path: &Path) {
     );
 }
 
+/// APFS comes in both flavours. Ask the closest existing parent when extracting into a new folder.
+#[cfg(target_os = "macos")]
+pub(crate) fn folds_case(folder: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt as _;
+    for dir in folder.ancestors() {
+        let dir = if dir.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            dir
+        };
+        let Ok(path) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
+            break;
+        };
+        // SAFETY: path is NUL-terminated and held for the duration of pathconf.
+        match unsafe { libc::pathconf(path.as_ptr(), libc::_PC_CASE_SENSITIVE) } {
+            0 => return true,
+            1.. => return false,
+            _ if io::Error::last_os_error().kind() == io::ErrorKind::NotFound => continue,
+            _ => break,
+        }
+    }
+    // Keep both files under distinct names when the volume cannot answer.
+    true
+}
+
 /// Whether the file system `folder` is on matches names whatever their case ([`Fs::folds_case`]):
 /// FAT, exFAT and Windows shares do, as does a folder casefolded on ext4 or F2FS. NTFS mounted by
 /// ntfs3 or ntfs-3g tells case apart, as Linux asks of it. A folder that can't be asked doesn't.
@@ -396,7 +421,7 @@ impl Fs for RealFs {
             .then(|| listed.to_string_lossy().into_owned())
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     fn folds_case(&self, folder: &Path) -> bool {
         debug_assert_not_ui_thread("folds_case", folder);
         folds_case(folder)

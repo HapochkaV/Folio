@@ -113,6 +113,25 @@ impl Explorer {
                 }
             }
             C::Open => self.open_targets(&targets, cx),
+            #[cfg(target_os = "macos")]
+            C::InstallApp => {
+                if let [(path, true)] = targets.as_slice()
+                    && arke_platform::macos::is_bundle(path)
+                {
+                    self.run_transfer(
+                        vec![path.clone()],
+                        PathBuf::from("/Applications"),
+                        false,
+                        cx,
+                    );
+                }
+            }
+            #[cfg(target_os = "macos")]
+            C::BundleContents => {
+                if let [(path, true)] = targets.as_slice() {
+                    self.navigate(path.clone(), arke_core::NavKind::New, cx);
+                }
+            }
             C::OpenAsFolder => {
                 let archives: Vec<PathBuf> = targets.into_iter().map(|(path, _)| path).collect();
                 self.open_as_folder(&archives, cx);
@@ -397,6 +416,11 @@ impl Explorer {
 
     fn open_targets(&mut self, targets: &[(PathBuf, bool)], cx: &mut Context<Self>) {
         if let [(path, true)] = targets {
+            #[cfg(target_os = "macos")]
+            if arke_platform::macos::is_bundle(path) {
+                self.open_file(path.clone(), cx);
+                return;
+            }
             self.navigate(path.clone(), arke_core::NavKind::New, cx);
             return;
         }

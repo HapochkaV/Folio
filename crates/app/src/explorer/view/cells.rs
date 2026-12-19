@@ -443,6 +443,8 @@ impl KnownHere {
 /// keeps the plain folder (the user's own folder).
 pub(super) const fn known_glyph(kind: KnownFolder) -> Option<Icon> {
     match kind {
+        #[cfg(target_os = "macos")]
+        KnownFolder::Applications => Some(Icon::Window),
         KnownFolder::Profile => None,
         KnownFolder::Desktop => Some(Icon::KfDesktop),
         KnownFolder::Downloads => Some(Icon::KfDownload),
@@ -712,6 +714,10 @@ pub(crate) fn typed_icon(kind: FileKind, ext: &str, size: Pixels) -> AnyElement 
 
 /// [`typed_icon`] for an item of a listing.
 pub(crate) fn entry_icon(entry: &Entry, size: Pixels) -> AnyElement {
+    #[cfg(target_os = "macos")]
+    if entry.is_app_bundle() {
+        return crate::assets::tinted(Icon::Window, size, theme::text_muted());
+    }
     typed_icon(file_kind(entry), entry.extension(), size)
 }
 

@@ -308,6 +308,9 @@ fn accent_body(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
     let mut options: Vec<(String, Accent, gpui::Background)> = vec![(
         t!("accent.arke").into_owned(),
         Accent::Arke,
+        #[cfg(target_os = "macos")]
+        theme::accent_preview(super::super::look::FOLIO_ACCENT).into(),
+        #[cfg(not(target_os = "macos"))]
         theme::accent_default().into(),
     )];
     options.extend(theme::ACCENT_PRESETS.iter().map(|&(name, color)| {

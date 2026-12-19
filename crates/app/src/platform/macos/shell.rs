@@ -1,0 +1,347 @@
+//! Arke file operations and macOS system services.
+use crate::shell::{
+    ClipboardFiles, FileOp, KnownFolder, OpOutcome, OpProgress, Place, PlaceKind, SettledOp, Shell,
+    ShellError, ShellMenu, ShellMenuEntry, Undo, WallClock, WindowRef, short_time_text,
+};
+use arke_platform::macos::{self, volumes};
+use arke_platform::unix::time::{LocalTime, local_time};
+use rust_i18n::t;
+use std::path::{Path, PathBuf};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Default)]
+pub(crate) struct SystemShell;
+
+// Shell instances are stateless in Arke. The pasteboard and active sessions are process-wide.
+static CUT: parking_lot::Mutex<Option<u32>> = parking_lot::Mutex::new(None);
+static MENUS: std::sync::LazyLock<
+    parking_lot::Mutex<std::collections::HashMap<u64, Vec<PathBuf>>>,
+> = std::sync::LazyLock::new(Default::default);
+fn launch(args: &[&str], paths: &[PathBuf]) -> Result<(), ShellError> {
+    let status = std::process::Command::new("/usr/bin/open")
+        .args(args)
+        .arg("--")
+        .args(paths)
+        .status()?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!("open: {status}")).into())
+    }
+}
+fn local(time: SystemTime) -> Option<LocalTime> {
+    let secs = time.duration_since(UNIX_EPOCH).ok()?.as_secs();
+    local_time(i64::try_from(secs).ok()?)
+}
+
+const fn wall(t: LocalTime) -> WallClock {
+    WallClock {
+        year: t.year as i64,
+        month: t.month,
+        day: t.day,
+        hour: t.hour,
+        minute: t.minute,
+    }
+}
+
+impl Shell for SystemShell {
+    fn format_time(&self, time: SystemTime) -> String {
+        local(time).map_or_default(|t| {
+            format!(
+                "{:04}-{:02}-{:02} {:02}:{:02}",
+                t.year, t.month, t.day, t.hour, t.minute
+            )
+        })
+    }
+
+    fn format_time_short(&self, time: SystemTime) -> String {
+        let (Some(then), Some(now)) = (local(time), local(SystemTime::now())) else {
+            return String::new();
+        };
+        short_time_text(wall(then), wall(now), |_| None)
+    }
+
+    fn local_parts(&self, time: SystemTime) -> Option<[u16; 6]> {
+        let t = local(time)?;
+        Some([
+            u16::try_from(t.year).ok()?,
+            u16::try_from(t.month).ok()?,
+            u16::try_from(t.day).ok()?,
+            u16::try_from(t.hour).ok()?,
+            u16::try_from(t.minute).ok()?,
+            u16::try_from(t.second).ok()?,
+        ])
+    }
+
+    fn recycle_bin(
+        &self,
+        found: &mut dyn FnMut(Vec<crate::shell::RecycledItem>) -> bool,
+    ) -> Result<(), ShellError> {
+        let rows = macos::bin::list().map_err(|e| {
+            if e.kind() == std::io::ErrorKind::PermissionDenied {
+                std::io::Error::new(e.kind(), t!("mac.trash_access").into_owned())
+            } else {
+                e
+            }
+        })?;
+        let mut rows = rows.into_iter();
+        while rows.len() > 0 {
+            if !found(rows.by_ref().take(256).collect()) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn recycle_purge(
+        &self,
+        items: &[crate::shell::RecycledItem],
+        progress: &OpProgress,
+    ) -> Result<OpOutcome, ShellError> {
+        super::file_ops::purge(items, progress)
+    }
+
+    fn load_places(&self) -> Vec<Place> {
+        let home = arke_platform::paths::home();
+        let mut places = vec![Place {
+            label: home.file_name().map_or_else(
+                || t!("place.profile").into_owned(),
+                |n| n.to_string_lossy().into_owned(),
+            ),
+            path: home.clone(),
+            kind: PlaceKind::Folder(KnownFolder::Profile),
+        }];
+        for (dir, key, kind) in [
+            ("Desktop", "place.desktop", KnownFolder::Desktop),
+            ("Documents", "place.documents", KnownFolder::Documents),
+            ("Downloads", "place.downloads", KnownFolder::Downloads),
+            ("Pictures", "place.pictures", KnownFolder::Pictures),
+            ("Music", "place.music", KnownFolder::Music),
+            ("Movies", "place.videos", KnownFolder::Videos),
+        ] {
+            let path = home.join(dir);
+            if path.is_dir() {
+                places.push(Place {
+                    label: t!(key).into_owned(),
+                    path,
+                    kind: PlaceKind::Folder(kind),
+                });
+            }
+        }
+        for (path, key) in [
+            (PathBuf::from("/Applications"), "mac.applications"),
+            (PathBuf::from("/System/Applications"), "mac.system_apps"),
+            (home.join("Applications"), "mac.user_apps"),
+        ] {
+            if path.is_dir() {
+                places.push(Place {
+                    label: t!(key).into_owned(),
+                    path,
+                    kind: PlaceKind::Folder(KnownFolder::Applications),
+                });
+            }
+        }
+        for (path, remote) in volumes::visible() {
+            let label = path.file_name().map_or_else(
+                || t!("drive.root").into_owned(),
+                |n| n.to_string_lossy().into_owned(),
+            );
+            let space = (!remote).then(|| volumes::space(&path)).flatten();
+            places.push(Place {
+                label,
+                path,
+                kind: PlaceKind::Drive { remote, space },
+            });
+        }
+        places
+    }
+    fn disk_spaces(&self, roots: &[PathBuf]) -> Vec<(PathBuf, (u64, u64))> {
+        roots
+            .iter()
+            .filter(|p| self.is_local_disk(p))
+            .filter_map(|p| Some((p.clone(), volumes::space(p)?)))
+            .collect()
+    }
+    fn is_local_disk(&self, path: &Path) -> bool {
+        volumes::volume(path).is_some_and(|m| !m.1)
+    }
+    fn is_fixed_disk(&self, path: &Path) -> bool {
+        volumes::volume(path).is_some_and(|(p, remote)| !remote && !p.starts_with("/Volumes"))
+    }
+    fn open(&self, path: &Path, _sort: Option<arke_core::SortSpec>) -> Result<(), ShellError> {
+        launch(&[], &[path.into()])
+    }
+    fn reveal_in_explorer(&self, path: &Path, select: bool) -> Result<(), ShellError> {
+        launch(
+            if select { &["-R"] } else { &["-a", "Finder"] },
+            &[path.into()],
+        )
+    }
+    fn open_terminal(&self, dir: &Path) -> Result<(), ShellError> {
+        launch(&["-a", "Terminal"], &[dir.into()])
+    }
+    fn run_with_files(&self, program: &Path, files: &[PathBuf]) -> Result<(), ShellError> {
+        let program = program
+            .to_str()
+            .ok_or(std::io::ErrorKind::InvalidInput)
+            .map_err(std::io::Error::from)?;
+        launch(&["-a", program], files)
+    }
+    fn expand_env(&self, input: &str) -> String {
+        let home = arke_platform::paths::home();
+        arke_platform::unix::env::expand(
+            input,
+            |name| std::env::var(name).ok(),
+            &home.to_string_lossy(),
+        )
+    }
+
+    fn file_op(&self, op: &FileOp, _owner: Option<WindowRef>) -> Result<OpOutcome, ShellError> {
+        super::file_ops::run(op, &Arc::default()).0
+    }
+
+    fn file_op_undoable(
+        &self,
+        op: &FileOp,
+        _owner: Option<WindowRef>,
+    ) -> (Result<OpOutcome, ShellError>, Option<Undo>) {
+        super::file_ops::run(op, &Arc::default())
+    }
+
+    fn file_op_tracked(
+        &self,
+        op: &FileOp,
+        _owner: Option<WindowRef>,
+        progress: &Arc<OpProgress>,
+    ) -> (Result<OpOutcome, ShellError>, Option<Undo>) {
+        super::file_ops::run(op, progress)
+    }
+
+    fn file_op_settled(
+        &self,
+        op: &SettledOp,
+        _owner: Option<WindowRef>,
+        progress: &Arc<OpProgress>,
+    ) -> (Result<OpOutcome, ShellError>, Option<Undo>) {
+        super::file_ops::run_settled(op, progress)
+    }
+
+    fn undo(&self, undo: &Undo, _owner: Option<WindowRef>) -> Result<OpOutcome, ShellError> {
+        super::file_ops::undo(undo, &Arc::default())
+    }
+
+    fn undo_tracked(
+        &self,
+        undo: &Undo,
+        _owner: Option<WindowRef>,
+        progress: &Arc<OpProgress>,
+    ) -> Result<OpOutcome, ShellError> {
+        super::file_ops::undo(undo, progress)
+    }
+
+    fn set_clipboard_files(&self, files: &ClipboardFiles) -> Result<u32, ShellError> {
+        let seq = macos::write(&files.paths, None)?;
+        *CUT.lock() = files.cut.then_some(seq);
+        Ok(seq)
+    }
+    fn clipboard_files(&self) -> Result<Option<(ClipboardFiles, u32)>, ShellError> {
+        Ok(macos::files().map(|(paths, seq)| {
+            (
+                ClipboardFiles {
+                    paths,
+                    cut: *CUT.lock() == Some(seq),
+                },
+                seq,
+            )
+        }))
+    }
+    fn clipboard_seq(&self) -> u32 {
+        macos::sequence()
+    }
+    fn clipboard_has_files(&self) -> bool {
+        macos::has_files()
+    }
+    fn clear_clipboard_if(&self, seq: u32) {
+        macos::clear(seq);
+    }
+    fn set_clipboard_text(&self, text: &str) -> Result<(), ShellError> {
+        macos::write(&[], Some(text))?;
+        Ok(())
+    }
+    fn file_icon(&self, path: &Path, size: u32) -> Option<arke_core::thumbs::Thumbnail> {
+        Some(macos::bitmap(path, None, (size, size)).ok()?.image)
+    }
+    fn render_pdf(
+        &self,
+        path: &Path,
+        page: u32,
+        max: (u32, u32),
+    ) -> Result<crate::shell::PdfRender, ShellError> {
+        Ok(macos::bitmap(path, Some(page), max)?)
+    }
+    fn pick_file(
+        &self,
+        request: &crate::shell::PickRequest,
+        _owner: Option<WindowRef>,
+    ) -> Result<Option<PathBuf>, ShellError> {
+        Ok(macos::pick(request)?)
+    }
+    fn shortcut_target(&self, path: &Path) -> Option<(PathBuf, bool)> {
+        let target = path.read_link().ok()?;
+        let target = path.parent()?.join(target);
+        let dir = target.is_dir();
+        Some((target, dir))
+    }
+    fn decode_ansi(&self, bytes: &[u8]) -> String {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+    fn shell_menu(
+        &self,
+        paths: &[PathBuf],
+        _background: bool,
+        _extended: bool,
+    ) -> Result<ShellMenu, ShellError> {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        if paths.is_empty() {
+            return Ok(ShellMenu::default());
+        }
+        let session = NEXT.fetch_add(1, Ordering::Relaxed);
+        MENUS.lock().insert(session, paths.to_vec());
+        let entry = ShellMenuEntry::Item {
+            id: 1,
+            verb: None,
+            label: t!("menu.reveal_in_file_manager").into_owned(),
+            access: None,
+            enabled: true,
+            checked: false,
+            default: false,
+            icon: None,
+        };
+        Ok(ShellMenu {
+            session,
+            entries: vec![entry],
+            ..Default::default()
+        })
+    }
+    fn invoke_shell_menu(
+        &self,
+        session: u64,
+        id: u32,
+        _client_point: (i32, i32),
+        _owner: Option<WindowRef>,
+    ) -> Result<(), ShellError> {
+        let paths = MENUS
+            .lock()
+            .remove(&session)
+            .filter(|_| id == 1)
+            .ok_or(ShellError::Unsupported)?;
+        launch(&["-R"], &paths)
+    }
+    fn release_shell_menu(&self, session: u64) {
+        MENUS.lock().remove(&session);
+    }
+}

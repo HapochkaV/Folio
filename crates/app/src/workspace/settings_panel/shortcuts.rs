@@ -218,6 +218,19 @@ fn row_stops(
     (current, stops)
 }
 
+fn shown_keys(command: &Command, overrides: &Overrides) -> Vec<String> {
+    let mut keys = commands::keys_of(command, overrides);
+    #[cfg(target_os = "macos")]
+    if !overrides.contains_key(command.id) {
+        for key in &mut keys {
+            if let Some(alias) = commands::mac_alias(key) {
+                *key = alias;
+            }
+        }
+    }
+    keys
+}
+
 /// The category: search box with "Reset all", then one row per command.
 pub(super) fn section(
     overrides: &Overrides,
@@ -227,12 +240,16 @@ pub(super) fn section(
 ) -> Vec<AnyElement> {
     let query = page.search.read(cx).committed_text();
     let shown: Vec<(usize, &'static Command)> = {
-        let all: Vec<(usize, &'static Command)> = COMMANDS.iter().enumerate().collect();
+        let all: Vec<(usize, &'static Command)> = COMMANDS
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !cfg!(target_os = "macos") || !c.global)
+            .collect();
         let texts: Vec<String> = all
             .iter()
             .map(|(_, c)| {
                 // Every key the row shows, so a command is found by its second key too.
-                let keys: Vec<String> = commands::keys_of(c, overrides)
+                let keys: Vec<String> = shown_keys(c, overrides)
                     .iter()
                     .map(|k| commands::display(k, cx))
                     .collect();
@@ -329,7 +346,7 @@ fn command_row(
     let in_tab_order = focus.tab_stop;
     let mine = recording.filter(|r| r.id == id);
     let changed = overrides.contains_key(id);
-    let keys = commands::keys_of(command, overrides);
+    let keys = shown_keys(command, overrides);
     // What is shown and what a screen reader says are the same text (#883).
     let shown: Vec<String> = keys.iter().map(|k| commands::display(k, cx)).collect();
 

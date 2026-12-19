@@ -326,7 +326,11 @@ pub(super) static GROUPS: &[GroupDef] = &[
     GroupDef::boxed(
         GroupId::AboutAdvanced,
         PageId::About,
-        Some("settings.group_advanced"),
+        if cfg!(target_os = "macos") {
+            None
+        } else {
+            Some("settings.group_advanced")
+        },
     ),
 ];
 
@@ -431,6 +435,37 @@ impl Row {
     const fn when(mut self, shown: Shown) -> Self {
         self.shown = Some(shown);
         self
+    }
+
+    // Keep unsupported controls out of rendering, search results and reset summaries.
+    fn supported(&self) -> bool {
+        !cfg!(target_os = "macos")
+            || !matches!(
+                self.key,
+                "autostart"
+                    | "tray-icon"
+                    | "keep-running"
+                    | "show-protected"
+                    | "takeover"
+                    | "win-e"
+                    | "start-menu"
+                    | "external-preview"
+                    | "external-preview-switch"
+                    | "external-copy"
+                    | "update"
+                    | "whats-new"
+                    | "whats-new-auto"
+                    | "setup-guide"
+                    | "report"
+                    | "update-route"
+                    | "expand-more-options"
+                    | "portable-integration"
+                    | "portable-general"
+                    | "search-service"
+                    | "uninstall"
+                    | "material"
+                    | "tint"
+            )
     }
 
     /// The row's value, when it holds a setting.
@@ -1322,6 +1357,13 @@ pub(super) static ROWS: &[Row] = &[
     )
     .holds(Holds::UserData),
     // Integration.
+    #[cfg(target_os = "macos")]
+    Row::new(
+        (P::Integration, G::IntegrationNote, 5),
+        "mac-dock",
+        "mac.dock",
+        about::dock,
+    ),
     Row::new(
         (P::Integration, G::IntegrationNote, 10),
         "portable-integration",
@@ -1472,7 +1514,7 @@ pub(super) fn find(key: &str) -> Option<&'static Row> {
 pub(super) fn changed(s: &Settings, page: Option<PageId>) -> Vec<&'static Row> {
     with_defaults(|d| {
         ROWS.iter()
-            .filter(|r| page.map_or(!r.windows, |p| r.page == p))
+            .filter(|r| r.supported() && page.map_or(!r.windows, |p| r.page == p))
             .filter(|r| r.value().is_some_and(|v| (v.differs)(s, d)))
             .collect()
     })
@@ -1558,7 +1600,7 @@ fn draw_row(
     p: &Page<'_>,
     cx: &mut Context<SettingsPanel>,
 ) -> Option<AnyElement> {
-    if row.shown.is_some_and(|shown| !shown(p)) {
+    if !row.supported() || row.shown.is_some_and(|shown| !shown(p)) {
         return None;
     }
     let mark = row
@@ -1650,16 +1692,11 @@ mod tests {
         };
         let rows = changed(&s, None);
         let keys: Vec<&str> = rows.iter().map(|r| r.key).collect();
-        assert_eq!(
-            keys,
-            [
-                "theme",
-                "show-hidden",
-                "sort-by",
-                "columns",
-                "external-copy"
-            ]
-        );
+        let mut expected = vec!["theme", "show-hidden", "sort-by", "columns"];
+        if !cfg!(target_os = "macos") {
+            expected.push("external-copy");
+        }
+        assert_eq!(keys, expected);
         assert_eq!(
             changed(&s, Some(PageId::Browsing))
                 .iter()
@@ -1761,10 +1798,12 @@ mod tests {
         };
         let keys = |rows: Vec<&'static Row>| rows.iter().map(|r| r.key).collect::<Vec<_>>();
         assert_eq!(keys(changed(&s, None)), ["show-hidden"]);
-        assert_eq!(
-            keys(changed(&s, Some(PageId::Integration))),
-            ["takeover", "win-e", "start-menu"]
-        );
+        let integration = keys(changed(&s, Some(PageId::Integration)));
+        if cfg!(target_os = "macos") {
+            assert!(integration.is_empty());
+        } else {
+            assert_eq!(integration, ["takeover", "win-e", "start-menu"]);
+        }
     }
 
     /// "Reset all" leaves the user's own data: the favorites, the context menu, the shortcuts,

@@ -555,6 +555,16 @@ impl Workspace {
         self.show_settings(window, cx);
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn open_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_settings(&OpenSettings, window, cx);
+        if let Some(page) = &self.pages.settings {
+            page.panel.update(cx, |panel, cx| {
+                panel.show_category(registry::PageId::About.ix(), cx);
+            });
+        }
+    }
+
     /// Opens Settings on the page that says what Home shows (the button of a Home with every part
     /// hidden, #1551).
     pub(super) fn open_settings_for_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {

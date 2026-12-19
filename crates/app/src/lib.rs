@@ -526,6 +526,14 @@ fn app_main(mut args: Args) {
     let app = application()
         .with_assets(Assets)
         .with_quit_mode(QuitMode::Explicit);
+    #[cfg(target_os = "macos")]
+    let folders = {
+        let (tx, rx) = flume::unbounded::<Vec<String>>();
+        app.on_open_urls(move |urls| {
+            let _ = tx.send(urls);
+        });
+        rx
+    };
     app.run(move |cx: &mut App| {
         if elevated && !resident {
             cx.set_global(explorer::AdminAlone);
@@ -604,6 +612,24 @@ fn app_main(mut args: Args) {
         };
         // The integration API (`api.rs`): `WM_COPYDATA` to any window, and the resident pipe.
         let api_queue = start_api(cx, &services);
+        #[cfg(target_os = "macos")]
+        commands::mac_menu(cx);
+        #[cfg(target_os = "macos")]
+        if bench.is_none() {
+            let services = services.clone();
+            cx.spawn(async move |cx| {
+                while let Ok(urls) = folders.recv_async().await {
+                    for url in urls {
+                        if let Some(path) = arke_platform::unix::uri::path_of_uri(&url) {
+                            cx.update(|cx| {
+                                open_target(cx, &services, Target::Folder(path), &[], None);
+                            });
+                        }
+                    }
+                }
+            })
+            .detach();
+        }
         if bench.is_none() {
             follow_drive_removals(cx, &services);
         }

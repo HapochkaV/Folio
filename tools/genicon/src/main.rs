@@ -60,7 +60,7 @@ fn main() {
         let svg = std::fs::read(&args[1]).expect("read SVG");
         let tree = usvg::Tree::from_data(&svg, &usvg::Options::default()).expect("parse SVG");
         let out = Path::new(&args[2]);
-        for size in [16, 24, 32, 48, 256] {
+        for size in [16, 24, 32, 48, 128, 256, 512, 1024] {
             let pixmap = render(&tree, size);
             let image = ico::IconImage::from_rgba_data(size, size, straight_rgba(&pixmap));
             let file = std::fs::File::create(out.join(format!("{size}.png"))).expect("write PNG");

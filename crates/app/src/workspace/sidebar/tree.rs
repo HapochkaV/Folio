@@ -1144,6 +1144,8 @@ fn list_subfolders(
 /// (`mapped`): then they stay in reach under This PC, as File Explorer lists them (#387).
 const fn in_this_pc(kind: PlaceKind, mapped: bool) -> bool {
     match kind {
+        #[cfg(target_os = "macos")]
+        PlaceKind::Folder(KnownFolder::Applications) => true,
         PlaceKind::Drive { remote: true, .. } => mapped,
         _ => matches!(
             kind,
@@ -1717,6 +1719,17 @@ fn row_look() -> crate::motion::Look {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_applications_are_tree_locations_and_not_default_favorites() {
+        let kind = PlaceKind::Folder(KnownFolder::Applications);
+        let places = [place("/Applications", kind), place("/System/Applications", kind)];
+        assert_eq!(this_pc_count(&places, false), 2);
+        assert_eq!(this_pc_count(&places, true), 2);
+        assert!(crate::settings::Settings::default().tiles(&places).is_empty());
+        assert!(PlaceKind::Folder(KnownFolder::Desktop).default_favorite());
+    }
 
     /// In an archive the tree stays on the folder the archive is in.
     #[test]

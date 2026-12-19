@@ -869,6 +869,10 @@ impl RecycleBin {
     /// Restore all and Empty are offered: nothing else runs, and the list is the whole bin (they
     /// act on all of it, as their confirmations say).
     fn whole_bin_offered(&self, cx: &App) -> bool {
+        #[cfg(target_os = "macos")]
+        if arke_platform::macos::bin::read_only() {
+            return false;
+        }
         Self::busy(cx).is_none() && self.complete && !self.items.is_empty()
     }
 
@@ -1044,7 +1048,13 @@ impl RecycleBin {
     /// The menu's rows, top to bottom (`menu_panel` draws them).
     fn menu_picks(&self) -> Vec<(MenuPick, SharedString)> {
         let mut picks = vec![(MenuPick::Restore, t!("recycle.restore").into_owned().into())];
-        if self.selected.len() == 1 {
+        if self.selected.len() == 1
+            && self.selected.iter().any(|&ix| {
+                self.items
+                    .get(ix)
+                    .is_some_and(|i| !i.from.as_os_str().is_empty())
+            })
+        {
             picks.push((
                 MenuPick::Origin,
                 t!("recycle.open_from").into_owned().into(),
@@ -1576,6 +1586,12 @@ impl RecycleBin {
     }
 
     fn ask(&mut self, job: Job, items: Vec<RecycledItem>, all: bool, cx: &mut Context<Self>) {
+        #[cfg(target_os = "macos")]
+        if arke_platform::macos::bin::read_only() {
+            self.failure = Some(t!("mac.read_only").into_owned().into());
+            cx.notify();
+            return;
+        }
         // One question at a time: Delete again while it asks doesn't ask anew.
         if items.is_empty() || Self::busy(cx).is_some() || self.ask.is_some() {
             cx.notify();
@@ -1623,7 +1639,9 @@ impl RecycleBin {
     fn open_origin(&mut self, cx: &mut Context<Self>) {
         self.menu = None;
         if let Some(item) = self.chosen().into_iter().next() {
-            cx.emit(RecycleEvent::OpenFolder(item.from));
+            if !item.from.as_os_str().is_empty() {
+                cx.emit(RecycleEvent::OpenFolder(item.from));
+            }
         }
         cx.notify();
     }
@@ -1646,7 +1664,28 @@ impl RecycleBin {
         }
         self.notice = None;
         self.failure = None;
+        #[cfg(target_os = "macos")]
+        if arke_platform::macos::bin::read_only() {
+            self.failure = Some(t!("mac.read_only").into_owned().into());
+            cx.notify();
+            return;
+        }
         self.admin = None;
+        #[cfg(target_os = "macos")]
+        let to =
+            if job == Job::Restore && to.is_none() && items.iter().any(|i| !i.from.is_absolute()) {
+                match arke_platform::macos::bin::choose_destination(&t!("mac.restore_to")) {
+                    Ok(Some(d)) => Some(d),
+                    Ok(None) => return,
+                    Err(e) => {
+                        self.failure = Some(e.to_string().into());
+                        cx.notify();
+                        return;
+                    }
+                }
+            } else {
+                to
+            };
         // A permanent delete refused for lack of permission asks to go on as administrator
         // (#1218); not when the page only asks for another one.
         let asked = (job == Job::Purge && !self.only_asks).then(|| items.clone());
@@ -1872,6 +1911,27 @@ impl RecycleBin {
     /// What shows under the header: the rows or tiles, or why there are none.
     fn render_body(&mut self, wide: bool, cx: &mut Context<Self>) -> AnyElement {
         if let Some(error) = self.error.clone().filter(|_| self.items.is_empty()) {
+            #[cfg(target_os = "macos")]
+            return div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(theme::s_12())
+                .px(theme::s_12())
+                .text_color(theme::text())
+                .child(error)
+                .child(
+                    command("finder-list", Icon::Open, t!("mac.request"), true, false).on_click(
+                        cx.listener(|this, _: &ClickEvent, _, cx| {
+                            arke_platform::macos::bin::request_finder();
+                            this.reload(cx);
+                        }),
+                    ),
+                )
+                .into_any_element();
+            #[cfg(not(target_os = "macos"))]
             return message(Icon::Trash, error, None);
         }
         if self.shows_loading() {
@@ -2030,6 +2090,10 @@ impl RecycleBin {
 impl RecycleBin {
     /// Command bar status: what's running or just finished, otherwise item count and size.
     fn status(&self, cx: &App) -> SharedString {
+        #[cfg(target_os = "macos")]
+        if !self.items.is_empty() && arke_platform::macos::bin::read_only() {
+            return t!("mac.read_only").into_owned().into();
+        }
         // While filtered: the items shown.
         let total: u64 = self.shown_items().map(|ix| self.items[ix].size).sum();
         let chosen: u64 = self
@@ -2151,9 +2215,11 @@ impl RecycleBin {
     fn render_commands(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let status = self.status(cx);
         let idle = Self::busy(cx).is_none();
+        #[cfg(target_os = "macos")]
+        let idle = idle && !arke_platform::macos::bin::read_only();
         let some = idle && !self.selected.is_empty();
         let any = self.whole_bin_offered(cx);
-        div()
+        let bar = div()
             .flex_none()
             .h(theme::h_ctx())
             .px(theme::s_12())
@@ -2177,76 +2243,87 @@ impl RecycleBin {
                     .truncate()
                     .text_color(theme::text_muted())
                     .child(status),
+            );
+        #[cfg(target_os = "macos")]
+        let bar = bar.child(
+            command("open-finder-trash", Icon::Open, "Finder", true, false).on_click(cx.listener(
+                |this, _: &ClickEvent, _, cx| {
+                    if let Err(err) = arke_platform::macos::bin::open_finder() {
+                        this.failure = Some(err.to_string().into());
+                        cx.notify();
+                    }
+                },
+            )),
+        );
+        bar.child(
+            command(
+                "recycle-restore",
+                Icon::Restore,
+                t!("recycle.restore"),
+                some,
+                false,
             )
-            .child(
-                command(
-                    "recycle-restore",
-                    Icon::Restore,
-                    t!("recycle.restore"),
-                    some,
-                    false,
-                )
-                .when(some, |d| {
-                    d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.restore_chosen(cx)))
-                }),
+            .when(some, |d| {
+                d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.restore_chosen(cx)))
+            }),
+        )
+        .child(
+            command(
+                "recycle-purge",
+                Icon::Trash,
+                t!("recycle.purge"),
+                some,
+                true,
             )
-            .child(
-                command(
-                    "recycle-purge",
-                    Icon::Trash,
-                    t!("recycle.purge"),
-                    some,
-                    true,
-                )
-                .when(some, |d| {
-                    d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.ask_purge_chosen(cx)))
-                }),
+            .when(some, |d| {
+                d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.ask_purge_chosen(cx)))
+            }),
+        )
+        .child(
+            div()
+                .flex_none()
+                .w(px(1.))
+                .h(theme::s_16())
+                .mx(theme::s_4())
+                .bg(theme::line()),
+        )
+        .child(
+            command(
+                "recycle-restore-all",
+                Icon::Restore,
+                t!("recycle.restore_all"),
+                any,
+                false,
             )
-            .child(
-                div()
-                    .flex_none()
-                    .w(px(1.))
-                    .h(theme::s_16())
-                    .mx(theme::s_4())
-                    .bg(theme::line()),
+            .when(any, |d| {
+                d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.ask(Job::Restore, this.items.clone(), true, cx);
+                }))
+            }),
+        )
+        .child(
+            command(
+                "recycle-empty",
+                Icon::Trash,
+                t!("recycle.empty_bin"),
+                any,
+                true,
             )
-            .child(
-                command(
-                    "recycle-restore-all",
-                    Icon::Restore,
-                    t!("recycle.restore_all"),
-                    any,
-                    false,
-                )
-                .when(any, |d| {
-                    d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.ask(Job::Restore, this.items.clone(), true, cx);
-                    }))
-                }),
-            )
-            .child(
-                command(
-                    "recycle-empty",
-                    Icon::Trash,
-                    t!("recycle.empty_bin"),
-                    any,
-                    true,
-                )
-                .when(any, |d| {
-                    d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.ask(Job::Purge, this.items.clone(), true, cx);
-                    }))
-                }),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .w(px(1.))
-                    .h(theme::s_16())
-                    .mx(theme::s_4())
-                    .bg(theme::line()),
-            )
-            .child(self.render_views(cx))
+            .when(any, |d| {
+                d.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.ask(Job::Purge, this.items.clone(), true, cx);
+                }))
+            }),
+        )
+        .child(
+            div()
+                .flex_none()
+                .w(px(1.))
+                .h(theme::s_16())
+                .mx(theme::s_4())
+                .bg(theme::line()),
+        )
+        .child(self.render_views(cx))
     }
 
     /// The views the bin has (#1042), as a folder's view switcher draws them at the end of its
@@ -2794,8 +2871,8 @@ impl RecycleBin {
     /// The context menu's rows, drawn in its own window.
     fn menu_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         use crate::components::MenuRow;
-        let one = self.selected.len() == 1;
         let picks = self.menu_rows();
+        let one = picks.iter().any(|(pick, ..)| *pick == MenuPick::Origin);
         let lit = |pick: MenuPick| {
             self.menu_row
                 .and_then(|row| picks.get(row))
@@ -3037,6 +3114,10 @@ fn row_entry(item: &RecycledItem) -> Entry {
 
 /// An item's size as its row tells it: none for a folder whose size isn't known.
 fn size_text(item: &RecycledItem) -> String {
+    #[cfg(target_os = "macos")]
+    if arke_platform::macos::bin::read_only() {
+        return String::new();
+    }
     if item.is_dir && item.size == 0 {
         String::new()
     } else {

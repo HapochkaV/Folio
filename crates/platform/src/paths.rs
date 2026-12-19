@@ -28,10 +28,13 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// The folder name under each root.
+#[cfg(target_os = "macos")]
+pub const APP_DIR: &str = "Folio";
+/// The folder name under each root.
 #[cfg(windows)]
 pub const APP_DIR: &str = "Arke";
 /// The folder name under each root.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub const APP_DIR: &str = "arke";
 
 /// The roaming root itself (`%APPDATA%`, `$XDG_CONFIG_HOME`), for what lives outside Arke's
@@ -41,7 +44,15 @@ pub fn roaming_root() -> Option<PathBuf> {
     {
         std::env::var_os("APPDATA").map(PathBuf::from)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("ARKE_PROFILE_DIR")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .map(|p| p.join("Library/Application Support"))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         xdg_root("XDG_CONFIG_HOME", ".config")
     }
@@ -54,7 +65,15 @@ pub(crate) fn local_root() -> Option<PathBuf> {
     {
         std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("ARKE_PROFILE_DIR")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .map(|p| p.join("Library/Logs"))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         xdg_root("XDG_STATE_HOME", ".local/state")
     }
@@ -66,20 +85,28 @@ fn cache_root() -> Option<PathBuf> {
     {
         local_root()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("ARKE_PROFILE_DIR")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .map(|p| p.join("Library/Caches"))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         xdg_root("XDG_CACHE_HOME", ".cache")
     }
 }
 
 /// An XDG base directory: `$var`, or `fallback` in the home folder when it isn't set.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn xdg_root(var: &str, fallback: &str) -> Option<PathBuf> {
     xdg_root_of(std::env::var_os(var), std::env::var_os("HOME"), fallback)
 }
 
 /// [`xdg_root`] from the values read. A relative `value` counts as unset, as the spec says.
-#[cfg(not(windows))]
+#[cfg(all(not(windows), any(test, not(target_os = "macos"))))]
 fn xdg_root_of(
     value: Option<std::ffi::OsString>,
     home: Option<std::ffi::OsString>,

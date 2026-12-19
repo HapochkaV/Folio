@@ -214,7 +214,13 @@ fn names_that_differ_in_case_both_come_out() {
     let options = opts(&cancel, &|_| {});
     let summary = extract_to(&path, &tree, &items, &|_| {}, &options).unwrap();
     assert_eq!((summary.files, summary.skipped_existing), (2, 0));
-    let second = if cfg!(windows) { "a (2).txt" } else { "a.txt" };
+    // Check the behaviour of the temporary volume independently of pathconf.
+    let second = if sb.0.join("X.ZIP").exists() {
+        "a (2).txt"
+    } else {
+        "a.txt"
+    };
+    assert_eq!(fs::read(dest.join("A.txt")).unwrap(), b"upper");
     assert_eq!(found(&dest), ["A.txt", second]);
     assert_eq!(fs::read(dest.join(second)).unwrap(), b"lower");
 }

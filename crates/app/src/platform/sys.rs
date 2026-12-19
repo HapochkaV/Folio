@@ -252,9 +252,14 @@ pub(crate) use super::windows::file_in_use;
 // Tests: sets all of a file's times, the creation time included
 #[cfg(all(windows, test))]
 pub(crate) use super::windows::set_file_times;
-// (Linux: its access and change times; there is no creation time to set)
-#[cfg(all(target_os = "linux", test))]
-pub(crate) use super::port::sys::set_file_times;
+// Unix tests set the access and modification times.
+#[cfg(all(unix, test))]
+pub(crate) fn set_file_times(path: &std::path::Path, when: std::time::SystemTime) -> std::io::Result<()> {
+    let times = std::fs::FileTimes::new()
+        .set_accessed(when)
+        .set_modified(when);
+    std::fs::File::open(path)?.set_times(times)
+}
 
 // The HTTP transport for WebDAV (`None`: there is none here; why is logged)
 #[cfg(not(windows))]

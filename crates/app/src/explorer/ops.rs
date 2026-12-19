@@ -55,6 +55,12 @@ pub(crate) fn bind_keys(cx: &mut App) {
     // Bound at the Explorer level so text inputs (filter, path bar) handle their own Ctrl+C/V and
     // Delete first; deeper contexts take precedence.
     let root = Some("Explorer");
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([KeyBinding::new(
+        "cmd-backspace",
+        DeleteFiles,
+        Some("FileList"),
+    )]);
     cx.bind_keys([
         KeyBinding::new("ctrl-c", CopyFiles, root),
         KeyBinding::new("ctrl-x", CutFiles, root),

@@ -746,6 +746,13 @@ impl Explorer {
         // One folder or several, without a file among them: what opens each on its own.
         let all_folders = targets.iter().all(|(_, dir)| *dir);
         let mut entries = vec![item(lab("open", t!("menu.open")), Some("Enter"), C::Open)];
+        #[cfg(target_os = "macos")]
+        if single && *is_dir && arke_platform::macos::is_bundle(path) {
+            if !path.starts_with("/Applications") && !path.starts_with("/System/Applications") {
+                entries.push(item(t!("mac.install"), None, C::InstallApp));
+            }
+            entries.push(item(t!("mac.contents"), None, C::BundleContents));
+        }
         // Open may hand them to a program; this always goes in.
         if targets
             .iter()

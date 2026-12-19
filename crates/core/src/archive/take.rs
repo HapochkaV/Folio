@@ -60,11 +60,15 @@ impl<'a> Wanted<'a> {
         let mut entries = Vec::new();
         let mut twins = Vec::new();
         for (item, to) in items {
+            #[cfg(target_os = "macos")]
+            let fold_case = crate::fs::folds_case(to);
+            #[cfg(not(target_os = "macos"))]
+            let fold_case = cfg!(windows);
             let mut pending = vec![(*item, to.clone())];
             while let Some((id, to)) = pending.pop() {
                 let mut taken = HashSet::new();
                 for child in tree.children(id) {
-                    let name = own_name(&tree.node(child), &mut taken);
+                    let name = own_name(&tree.node(child), &mut taken, fold_case);
                     pending.push((child, to.join(name)));
                 }
                 let Some(entry) = tree.entry(id) else {
@@ -162,9 +166,9 @@ impl Twin {
 
 /// The name of `node` in a folder on the disk that has `taken` already: an archive can hold names
 /// side by side that are one on Windows (`A.txt` and `a.txt`), and none may get lost.
-fn own_name(node: &ArchiveNode<'_>, taken: &mut HashSet<String>) -> String {
+fn own_name(node: &ArchiveNode<'_>, taken: &mut HashSet<String>, fold_case: bool) -> String {
     let fold = |name: &str| {
-        if cfg!(windows) {
+        if fold_case {
             name.to_lowercase()
         } else {
             name.to_owned()

@@ -143,7 +143,7 @@ pub(crate) fn open_in_file_manager_label() -> std::borrow::Cow<'static, str> {
 /// The row that shows an item in the system's file manager, as
 /// [`open_in_file_manager_label`].
 pub(crate) fn reveal_in_file_manager_label() -> std::borrow::Cow<'static, str> {
-    if cfg!(target_os = "linux") {
+    if cfg!(any(target_os = "linux", target_os = "macos")) {
         t!("menu.reveal_in_file_manager")
     } else {
         t!("menu.reveal_in_explorer")
@@ -161,6 +161,10 @@ pub(crate) enum MenuCommand {
     DropDelete,
     DropCancel,
     Open,
+    #[cfg(target_os = "macos")]
+    InstallApp,
+    #[cfg(target_os = "macos")]
+    BundleContents,
     /// Archives: into them here, or several each in a tab, whatever their program is (#515).
     OpenAsFolder,
     OpenInNewTab,
@@ -342,6 +346,10 @@ pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
     use MenuCommand as C;
     Some(match command {
         C::Open => Icon::Open,
+        #[cfg(target_os = "macos")]
+        C::InstallApp => Icon::Copy,
+        #[cfg(target_os = "macos")]
+        C::BundleContents => Icon::Open,
         C::OpenInNewTab | C::OpenHitLocationInNewTab => Icon::TabOpen,
         C::OpenInSplit => Icon::Split,
         C::OpenInNewWindow | C::DropShortcut | C::NewShortcut => Icon::External,

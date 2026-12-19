@@ -28,10 +28,9 @@ impl Global for DefaultFolders {}
 
 /// Notes Windows' own folders among `places`, just read.
 pub(crate) fn note_default_folders(places: &[Place], cx: &mut App) {
-    use crate::shell::{KnownFolder, PlaceKind};
     let folders: Vec<Place> = places
         .iter()
-        .filter(|p| matches!(p.kind, PlaceKind::Folder(kf) if kf != KnownFolder::Profile))
+        .filter(|p| p.kind.default_favorite())
         .cloned()
         .collect();
     if folders.is_empty()

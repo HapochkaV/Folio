@@ -283,15 +283,16 @@ fn common_dir(git: &Path) -> PathBuf {
 }
 
 fn main() {
-    // Arke runs on Windows only for now: say so up front. On other systems the platform layer is
-    // stand-ins that answer "unsupported" (`platform/unported.rs`), enough for CI to check that
-    // shared code builds there, not for an app that works. `ARKE_UNPORTED=1` builds it anyway.
+    // macOS has its own SystemShell and GPUI backend. Keep the upstream opt-in
+    // for Linux preview and compile-only checks of the remaining ports.
     println!("cargo:rerun-if-env-changed=ARKE_UNPORTED");
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
-        && std::env::var_os("ARKE_UNPORTED").is_none()
+    if !matches!(
+        std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
+        Ok("windows" | "macos")
+    ) && std::env::var_os("ARKE_UNPORTED").is_none()
     {
         println!(
-            "cargo::error=Arke builds for Windows only for now. See \"Will there be a Linux or \
+            "cargo::error=This target requires an explicit preview build. See \"Will there be a Linux or \
              macOS version?\" in the README: https://github.com/Koimsurai/Arke#faq"
         );
         return;
@@ -303,6 +304,16 @@ fn main() {
     let channel = env_or("ARKE_CHANNEL", || "dev".into());
     let commit = env_or("ARKE_COMMIT", git_commit);
     let repo = env_or("ARKE_RELEASES_REPO", String::new);
+    // Folio has its own version and no upstream Windows update channel.
+    let (version, channel, repo) = if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos")
+    {
+        let version = include_str!("../../packaging/macos/VERSION")
+            .trim()
+            .to_owned();
+        (version, String::from("dev"), String::new())
+    } else {
+        (version, channel, repo)
+    };
     println!("cargo:rustc-env=ARKE_VERSION={version}");
     println!("cargo:rustc-env=ARKE_CHANNEL={channel}");
     println!("cargo:rustc-env=ARKE_COMMIT={commit}");

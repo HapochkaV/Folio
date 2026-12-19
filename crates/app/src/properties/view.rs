@@ -317,6 +317,7 @@ impl Properties {
             .child(
                 div()
                     .id("props-titlebar")
+                    .when(cfg!(target_os = "macos"), |d| d.ml(px(76.)))
                     .caption_area(WindowControlArea::Drag)
                     .flex_1()
                     .h_full()

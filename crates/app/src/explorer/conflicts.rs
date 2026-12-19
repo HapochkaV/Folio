@@ -197,6 +197,11 @@ fn items(fs: &dyn Fs, folder: &Path) -> Option<Vec<Entry>> {
 /// moved is the link, never what it points at) and what is there is a folder or a link to one.
 /// Users see both as folders, so a link there must not turn the row into a question (#713).
 fn merges(incoming: &Entry, existing: &Entry) -> bool {
+    // Combining two signed bundles destroys both the signature and the version boundary.
+    #[cfg(target_os = "macos")]
+    if incoming.sort_key.ends_with(".app") || existing.sort_key.ends_with(".app") {
+        return false;
+    }
     incoming.kind == EntryKind::Dir && existing.is_dir_like()
 }
 

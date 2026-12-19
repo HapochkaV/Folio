@@ -846,6 +846,21 @@ pub(crate) enum KnownFolder {
     Pictures,
     Music,
     Videos,
+    #[cfg(target_os = "macos")]
+    Applications,
+}
+
+impl PlaceKind {
+    /// Profile and Applications are standalone locations in the sidebar tree.
+    pub(crate) const fn default_favorite(self) -> bool {
+        match self {
+            Self::Folder(KnownFolder::Profile) => false,
+            #[cfg(target_os = "macos")]
+            Self::Folder(KnownFolder::Applications) => false,
+            Self::Folder(_) => true,
+            _ => false,
+        }
+    }
 }
 
 /// The operation that redoes `op` once its undo `undo` has run: it replays what actually completed
@@ -1356,6 +1371,13 @@ pub(crate) trait Shell: Send + Sync + 'static {
         items: &[RecycledItem],
         owner: Option<WindowRef>,
     ) -> Result<OpOutcome, ShellError> {
+        #[cfg(target_os = "macos")]
+        {
+            arke_platform::macos::bin::checked(items)?;
+            if items.iter().any(|i| !i.from.is_absolute()) {
+                return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput).into());
+            }
+        }
         let back = items
             .iter()
             .map(|item| PutBack {
@@ -1375,6 +1397,13 @@ pub(crate) trait Shell: Send + Sync + 'static {
         dest: &Path,
         owner: Option<WindowRef>,
     ) -> Result<OpOutcome, ShellError> {
+        #[cfg(target_os = "macos")]
+        {
+            arke_platform::macos::bin::checked(items)?;
+            if !dest.is_absolute() {
+                return Err(std::io::Error::from(std::io::ErrorKind::InvalidInput).into());
+            }
+        }
         let back = items
             .iter()
             .map(|item| PutBack {

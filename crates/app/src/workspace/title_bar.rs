@@ -59,6 +59,9 @@ impl Workspace {
     /// Settings while the sidebar's column isn't drawn ([`Self::window_lead`]), as a folder
     /// tab's title row has them.
     pub(super) fn page_lead(cx: &mut Context<Self>) -> Option<AnyElement> {
+        if cfg!(target_os = "macos") && theme::sidebar_collapsed() {
+            return Some(div().w(gpui::px(48.)).flex_none().into_any_element());
+        }
         theme::sidebar_gone().then(|| Self::window_lead(cx))
     }
 
@@ -190,9 +193,14 @@ impl Workspace {
             .update(cx, |e, cx| e.render_title_ops(window, cx));
         // The window buttons and the space after them, which the bands above and below the
         // controls leave alone (maximized, the buttons reach up to the screen edge).
-        let caption_w = theme::h_ctl() * 3. + theme::s_2() * 2. + theme::s_8() * 2.;
+        let caption_w = if cfg!(target_os = "macos") {
+            theme::s_8()
+        } else {
+            theme::h_ctl() * 3. + theme::s_2() * 2. + theme::s_8() * 2.
+        };
         div()
             .id("title-row")
+            .when(cfg!(target_os = "macos") && theme::sidebar_collapsed(), |d| d.pl(gpui::px(48.)))
             .debug_selector(|| "title-row".to_owned())
             .relative()
             .flex()

@@ -572,6 +572,16 @@ impl MediaKey {
     /// Key for the file at `path` (whose listing entry is `entry`).
     pub(crate) fn at(path: PathBuf, entry: &Entry, thumbnail_px: Option<u32>) -> Option<Self> {
         if entry.is_dir_like() {
+            #[cfg(target_os = "macos")]
+            if arke_platform::macos::is_bundle(&path) {
+                return Some(Self {
+                    path,
+                    modified: entry.modified,
+                    size: 0,
+                    kind: MediaKind::SystemIcon,
+                    px: thumbnail_px.unwrap_or(SYSTEM_ICON_SIZE),
+                });
+            }
             return Self::folder_icon(path, entry);
         }
         // An online-only cloud file that would have a picture of its content once downloaded:
@@ -728,6 +738,12 @@ impl MediaKey {
     /// folder, not one with a custom icon of its own ([`Self::folder_icon`]), a link (it may lead
     /// anywhere, a network share included) or an online-only cloud folder (listing it downloads).
     pub(crate) fn shows_pictures(entry: &Entry) -> bool {
+        // This predicate is used for both loading and compositing. A bundle already
+        // has its finished NSWorkspace icon, so never paint a folder flap over it.
+        #[cfg(target_os = "macos")]
+        if entry.is_app_bundle() {
+            return false;
+        }
         entry.kind == arke_core::EntryKind::Dir
             && !entry.is_cloud_placeholder()
             && !crate::localized::may_have_name(entry.attributes)
@@ -2741,6 +2757,23 @@ mod folder_picture_tests {
     fn folder(kind: EntryKind, attributes: u32, secs: u64) -> Entry {
         let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(secs);
         Entry::new("Trip", kind, 0, Some(modified), attributes)
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_applications_show_the_system_icon_without_a_folder() {
+        for name in ["Calendar.app", "Mixed.APP"] {
+            let entry = Entry::new(name, EntryKind::Dir, 0, None, 0);
+            let dir = Path::new("/System/Applications");
+            for size in [None, Some(192)] {
+                let key = MediaKey::at(dir.join(name), &entry, size).unwrap();
+                assert_eq!(key.kind, MediaKind::SystemIcon);
+                assert!(!MediaKey::shows_pictures(&entry));
+                assert!(MediaKey::folder_pictures(dir, &entry, 192).is_none());
+            }
+        }
+        let folder = Entry::new("Utilities", EntryKind::Dir, 0, None, 0);
+        assert!(MediaKey::shows_pictures(&folder));
     }
 
     #[test]

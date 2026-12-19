@@ -1446,7 +1446,7 @@ impl Default for Settings {
             default_view: ViewMode::default(),
             default_icon_size: IconSize::default(),
             remember_folder_views: true,
-            keep_running: true,
+            keep_running: !cfg!(target_os = "macos"),
             open_folders_in_arke: false,
             win_e_opens_arke: false,
             single_window: true,
@@ -1490,7 +1490,7 @@ impl Default for Settings {
             column_order: Vec::new(),
             decimal_sizes: false,
             kb_sizes: false,
-            tray_icon: true,
+            tray_icon: !cfg!(target_os = "macos"),
             menu_hidden: Vec::new(),
             menu_order: Vec::new(),
             menu_layout: Vec::new(),
@@ -1506,13 +1506,13 @@ impl Default for Settings {
             shortcuts: std::collections::BTreeMap::new(),
             recent_commands: Vec::new(),
             update_channel_choice: None,
-            update_auto: true,
+            update_auto: !cfg!(target_os = "macos"),
             update_checked: None,
             update_dismissed: None,
             update_route: String::new(),
             redirection_guard_by_policy: false,
             taskbar_pins_id: None,
-            whats_new_auto: true,
+            whats_new_auto: !cfg!(target_os = "macos"),
             whats_new_seen: None,
             whats_new_previewed: None,
             open_with_extra: Vec::new(),
@@ -1690,12 +1690,11 @@ impl Settings {
 
     /// Folders on the tiles: the custom list, or the known folders (excluding the profile folder itself).
     pub(crate) fn tiles(&self, places: &[crate::shell::Place]) -> Vec<PathBuf> {
-        use crate::shell::{KnownFolder, PlaceKind};
         match &self.favorites {
             Some(list) => list.clone(),
             None => places
                 .iter()
-                .filter(|p| matches!(p.kind, PlaceKind::Folder(kf) if kf != KnownFolder::Profile))
+                .filter(|p| p.kind.default_favorite())
                 .map(|p| p.path.clone())
                 .take(FAVORITES_MAX)
                 .collect(),
@@ -2374,6 +2373,23 @@ fn decode(bytes: &[u8]) -> serde_json::Result<Settings> {
     // Not a migration: every version writes Acrylic this way, for 0.10's sake.
     settings.read_backdrop(bytes);
     settings.dedupe_net_places();
+    // Early macOS builds could save the whole automatic Applications group as favourites
+    // when rearranging other tiles. Only migrate that group, preserving individual user pins.
+    #[cfg(target_os = "macos")]
+    if let Some(tiles) = settings.favorites.as_mut() {
+        let apps = [
+            PathBuf::from("/Applications"),
+            PathBuf::from("/System/Applications"),
+            arke_platform::paths::home().join("Applications"),
+        ];
+        if apps
+            .iter()
+            .all(|path| tiles.contains(path) || settings.pinned.contains(path))
+        {
+            tiles.retain(|path| !apps.contains(path));
+            settings.pinned.retain(|path| !apps.contains(path));
+        }
+    }
     let from = usize::try_from(settings.version).unwrap_or(usize::MAX);
     for migrate in MIGRATIONS.iter().skip(from) {
         migrate(&mut settings, bytes);
@@ -3755,13 +3771,14 @@ mod tests {
         assert_eq!(old.pinned, [PathBuf::from(r"D:\x")]);
         assert_eq!(old.tab_layout, TabLayout::Vertical);
         assert!(
-            old.show_extensions
-                && old.show_thumbnails
-                && old.keep_running
-                && old.fast_recycle
-                && old.fast_copy,
-            "new switches default to on"
+            old.show_extensions && old.show_thumbnails && old.fast_recycle && old.fast_copy,
+            "new file display and operation switches default to on"
         );
+        let desktop_features = !cfg!(target_os = "macos");
+        assert_eq!(old.keep_running, desktop_features);
+        assert_eq!(old.tray_icon, desktop_features);
+        assert_eq!(old.update_auto, desktop_features);
+        assert_eq!(old.whats_new_auto, desktop_features);
         assert!(
             !old.open_folders_in_arke,
             "taking over Explorer is opt-in, never on by default"

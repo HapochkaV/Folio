@@ -14,6 +14,7 @@ use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
 
 /// What Arke is, under its name: a file explorer for Windows, or for Linux.
+#[cfg(not(target_os = "macos"))]
 const TAGLINE: &str = if cfg!(windows) {
     "settings.about_tagline"
 } else {
@@ -21,7 +22,14 @@ const TAGLINE: &str = if cfg!(windows) {
 };
 
 pub(super) fn header(_: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
-    about_header()
+    #[cfg(target_os = "macos")]
+    {
+        folio_header()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        about_header()
+    }
 }
 
 pub(super) fn settings_file(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
@@ -149,7 +157,118 @@ pub(super) fn uninstall(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyEle
     }
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn dock(p: &Page<'_>, _cx: &mut Context<SettingsPanel>) -> AnyElement {
+    let shell = std::sync::Arc::clone(&p.panel.shell);
+    card(
+        Icon::Folder,
+        t!("mac.dock"),
+        Some(t!("mac.dock_desc")),
+        text_button("folio-in-finder", "Finder", move |_, _, _| {
+            if let Ok(exe) = std::env::current_exe() {
+                let bundle = exe
+                    .ancestors()
+                    .nth(3)
+                    .filter(|p| p.extension().is_some_and(|ext| ext == "app"));
+                if let Err(err) = shell.reveal_in_explorer(bundle.unwrap_or(&exe), true) {
+                    log::warn!("Cannot reveal Folio in Finder: {err:?}");
+                }
+            }
+        }),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn folio_header() -> AnyElement {
+    use crate::build_info::{DISPLAY_NAME, UPSTREAM_URL, VERSION};
+    use crate::components::Link;
+    let intro = t!("mac.tagline").into_owned();
+    let _ = super::search::note(&intro, None);
+    let version = t!("settings.version_line", version = VERSION).into_owned();
+    div()
+        .debug_selector(|| "about-text".to_owned())
+        .flex()
+        .flex_col()
+        .rounded(gpui::px(14.))
+        .border_1()
+        .border_color(theme::line())
+        .bg(theme::card())
+        .p(theme::s_16())
+        .gap(theme::s_16())
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(theme::s_12())
+                .child(crate::brand::about_mark())
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap(theme::s_4())
+                        .child(
+                            div()
+                                .text_size(theme::fs_20())
+                                .font_weight(theme::FW_STRONG)
+                                .child(DISPLAY_NAME),
+                        )
+                        .child(div().text_size(theme::fs_13()).child(intro))
+                        .child(
+                            div()
+                                .text_size(theme::fs_12())
+                                .text_color(theme::text_muted())
+                                .child(format!(
+                                    "{version}   ·   Preview   ·   {}",
+                                    match std::env::consts::ARCH {
+                                        "aarch64" => "Apple silicon",
+                                        "x86_64" => "Intel",
+                                        arch => arch,
+                                    }
+                                )),
+                        ),
+                ),
+        )
+        .child(div().h(gpui::px(1.)).bg(theme::line()))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(theme::s_8())
+                .text_size(theme::fs_13())
+                .child(t!("mac.based").into_owned())
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_x(theme::s_12())
+                        .items_center()
+                        .child(
+                            Link::new("folio-upstream", "Koimsurai / Arke")
+                                .key_stop()
+                                .on_click(|_, _, cx| {
+                                    super::super::update_page::open_url(UPSTREAM_URL, cx)
+                                }),
+                        )
+                        .child(
+                            div()
+                                .text_color(theme::text_muted())
+                                .child("Arke © 2026 Koimsurai"),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_color(theme::text_muted())
+                        .child("Folio  ·  HapochkaV  ·  2026-12-19"),
+                ),
+        )
+        .child(about_legal())
+        .into_any_element()
+}
+
 /// About header: the app mark, the name and the version. The only place the version is shown.
+#[cfg(not(target_os = "macos"))]
 fn about_header() -> AnyElement {
     div()
         .pt(theme::s_8())
@@ -172,7 +291,7 @@ fn about_header() -> AnyElement {
                     div()
                         .text_size(theme::fs_20())
                         .font_weight(theme::FW_STRONG)
-                        .child("Arke"),
+                        .child(crate::build_info::DISPLAY_NAME),
                 )
                 .child(
                     div()
@@ -199,6 +318,7 @@ fn about_header() -> AnyElement {
 
 /// "Star Arke on GitHub": only opens the repository in the browser. Nothing is recorded and
 /// nothing depends on it.
+#[cfg(not(target_os = "macos"))]
 fn about_star() -> AnyElement {
     // A row of its own so the button keeps its width instead of filling the column.
     div()
@@ -255,6 +375,12 @@ fn open_licenses() {
             .and_then(|()| std::fs::write(&path, crate::build_info::licenses_text()));
         match written {
             Ok(()) => {
+                #[cfg(target_os = "macos")]
+                let _ = std::process::Command::new("/usr/bin/open")
+                    .arg("-t")
+                    .arg(&path)
+                    .spawn();
+                #[cfg(not(target_os = "macos"))]
                 let _ = std::process::Command::new("rundll32.exe")
                     .arg("url.dll,FileProtocolHandler")
                     .arg(&path)

@@ -1861,3 +1861,35 @@ fn a_photos_preview_stands_in_until_the_photo_is_read(cx: &mut TestAppContext) {
         assert!(m.get(&preview).is_none(), "late: not kept");
     });
 }
+
+/// macOS application directories carry a complete NSWorkspace icon. In particular,
+/// the grid must not wrap it in the preview artwork for a picture folder.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_applications_draw_uncovered_icons_in_details_and_grid(cx: &mut TestAppContext) {
+    let dir = "/System/Applications";
+    let fs = FakeFs::new();
+    fs.insert_dir(dir, vec![picture_folder("Calendar.app", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    shell.local_disks.lock().push(PathBuf::from("/"));
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), dir);
+    wait_until(cx, &view, "load", loaded(dir));
+    for mode in ["ctrl-shift-6", "ctrl-shift-2"] {
+        cx.simulate_keystrokes(mode);
+        crate::explorer::drawn::take();
+        draw_until(cx, mode, |cx| {
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            crate::explorer::drawn::take()
+                .iter()
+                .any(|(item, marks)| item == "Calendar.app" && marks.contains("icon: own"))
+        });
+        assert!(cx.debug_bounds("folder-pictures").is_none(), "{mode}");
+    }
+    assert!(
+        shell
+            .icons
+            .lock()
+            .contains(&Path::new(dir).join("Calendar.app"))
+    );
+}

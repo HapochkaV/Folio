@@ -56,7 +56,12 @@ fn accent_hex_field_applies_complete_codes(cx: &mut TestAppContext) {
     set(cx, Accent::Color(0x2e_8b3a));
     assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#2E8B3A");
     set(cx, Accent::Arke);
-    assert_eq!(input.update(cx, |i, _| i.text().to_string()), "#C2410C");
+    let default_hex = if cfg!(target_os = "macos") {
+        "#00A698"
+    } else {
+        "#C2410C"
+    };
+    assert_eq!(input.update(cx, |i, _| i.text().to_string()), default_hex);
 }
 
 /// #772: in a narrow window the categories are icons; resting the pointer on them opens their
@@ -146,6 +151,15 @@ fn squeezed_rows(cx: &mut VisualTestContext) -> (usize, Vec<String>) {
             if control.left() < nav.right() || control.top() < heading.bottom() {
                 continue;
             }
+            // The Finder button is named for its destination, not for the Dock instructions.
+            #[cfg(target_os = "macos")]
+            let dock_title = t!("mac.dock");
+            #[cfg(target_os = "macos")]
+            let name = if id == "folio-in-finder" {
+                dock_title.as_ref()
+            } else {
+                name
+            };
             let title = cx.debug_bounds(format!("row-text {name}").leak());
             if let Some(title) = title {
                 measured += 1;
@@ -222,6 +236,23 @@ fn settings_rows_keep_their_titles_in_a_narrow_window(cx: &mut TestAppContext) {
     rust_i18n::set_locale("en");
     crate::theme::set_scale(100);
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
+/// The native menu must also navigate an already-open Settings tab.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_about_action_reaches_the_license(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir("/Studio", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, "/Studio");
+    cx.dispatch_action(crate::commands::AboutFolio);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("about-legal").is_some());
+    settings_category(cx, &t!("settings.page_general"));
+    assert!(cx.debug_bounds("about-legal").is_none());
+    cx.dispatch_action(crate::commands::AboutFolio);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("about-legal").is_some());
 }
 
 /// The license line on the About page goes onto more lines in a narrow window instead of running

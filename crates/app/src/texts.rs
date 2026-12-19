@@ -76,7 +76,7 @@ fn linux_places() -> &'static HashMap<usize, usize> {
 /// language has one, otherwise the text itself. `None` for a text the language doesn't have.
 fn shown(texts: &[&'static str], at: usize) -> Option<&'static str> {
     let has = |at: usize| texts.get(at).copied().filter(|text| *text != NONE);
-    if cfg!(target_os = "linux")
+    if cfg!(any(target_os = "linux", target_os = "macos"))
         && let Some(text) = linux_places().get(&at).and_then(|at| has(*at))
     {
         return Some(text);
@@ -89,7 +89,62 @@ fn language(locale: &str) -> Option<&'static [&'static str]> {
     static TABLES: [OnceLock<Vec<&'static str>>; LANGUAGES.len()] =
         [const { OnceLock::new() }; LANGUAGES.len()];
     let at = LANGUAGES.iter().position(|(name, _)| *name == locale)?;
-    Some(TABLES[at].get_or_init(|| table(LANGUAGES[at].1)))
+    Some(TABLES[at].get_or_init(|| {
+        let texts = table(LANGUAGES[at].1);
+        #[cfg(target_os = "macos")]
+        let texts = mac_texts(texts);
+        texts
+    }))
+}
+
+/// Keep the upstream catalogs intact. Only product labels are adapted on macOS.
+/// Project names in attribution, URLs and the changelog remain unchanged.
+#[cfg(target_os = "macos")]
+fn mac_texts(mut texts: Vec<&'static str>) -> Vec<&'static str> {
+    for (&key, &at) in places() {
+        let text = texts[at];
+        if let Some(copy) = mac_label(key, text) {
+            texts[at] = Box::leak(copy.into_boxed_str());
+        }
+    }
+    for (key, alt) in [
+        ("settings.about", "mac.about"),
+        ("settings.reset_all_message", "mac.reset"),
+    ] {
+        texts[places()[key]] = texts[places()[alt]];
+    }
+    texts
+}
+
+#[cfg(target_os = "macos")]
+fn mac_label(key: &str, text: &str) -> Option<String> {
+    match key {
+        "sidebar.this_pc" | "scope.computer" => Some("Mac".into()),
+        "accent.arke" => Some("Folio".into()),
+        "settings.about_legal" => Some(
+            text.replace("Arke", "Folio")
+                .replace("AGPL-3.0", "AGPL-3.0-only"),
+        ),
+        "settings.size_units_binary" => Some("1 KB = 1024 B".into()),
+        "settings.theme_desc" | "settings.accent_windows" => Some(text.replace("Windows", "macOS")),
+        "settings.font_sample"
+        | "settings.background_hint"
+        | "settings.version"
+        | "menu.set_background"
+        | "menu.import_settings"
+        | "tray.quit"
+        | "net.key_changed_body"
+        | "redirect.body"
+        | "redirect.sign_in_body"
+        | "ops.crashed"
+        | "error.opens_with_arke"
+        | "clip.remote_too_large"
+        | "cmd.global_search" => Some(text.replace("Arke", "Folio")),
+        _ if key.starts_with("backup.") && text.contains("Arke") => {
+            Some(text.replace("Arke", "Folio"))
+        }
+        _ => None,
+    }
 }
 
 /// The interface texts, for `t!`.
@@ -146,14 +201,26 @@ mod tests {
         assert_eq!(Packed.available_locales().len(), written.len());
         for (locale, texts) in written {
             assert!(texts.len() > 1000, "{locale} has {} texts", texts.len());
+            for &key in places().keys().filter(|k| k.starts_with("mac.")) {
+                assert!(
+                    texts.get(key).is_some_and(|s| !s.trim().is_empty()),
+                    "{locale} {key}"
+                );
+            }
             let mut linux_wordings = 0;
             for (key, text) in &texts {
                 let linux = texts.get(&format!("{key}{LINUX_SUFFIX}"));
                 linux_wordings += usize::from(linux.is_some());
-                let expected = if cfg!(target_os = "linux") {
+                let expected = if cfg!(any(target_os = "linux", target_os = "macos")) {
                     linux.unwrap_or(text)
                 } else {
                     text
+                };
+                #[cfg(target_os = "macos")]
+                let expected = match key.as_str() {
+                    "settings.about" => texts["mac.about"].clone(),
+                    "settings.reset_all_message" => texts["mac.reset"].clone(),
+                    _ => super::mac_label(key, expected).unwrap_or_else(|| expected.clone()),
                 };
                 assert_eq!(
                     Packed.translate(&locale, key).as_deref(),

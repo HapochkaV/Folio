@@ -1558,7 +1558,7 @@ impl Workspace {
             let store = store.read(cx);
             (
                 store.loaded,
-                store.first_run && !store.settings.onboarding_done,
+                !cfg!(target_os = "macos") && store.first_run && !store.settings.onboarding_done,
             )
         };
         if !loaded {

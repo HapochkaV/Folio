@@ -251,6 +251,15 @@ impl Entry {
         matches!(self.kind, EntryKind::Dir | EntryKind::Link { is_dir: true })
     }
 
+    /// An application package gets an independent system icon rather than a folder preview.
+    #[cfg(target_os = "macos")]
+    pub fn is_app_bundle(&self) -> bool {
+        self.is_dir_like()
+            && std::path::Path::new(self.name.as_ref())
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
+    }
+
     /// Has the Hidden attribute (ignores the dot-prefix rule; see [`Self::concealed`]).
     pub const fn is_hidden(&self) -> bool {
         self.attributes & FILE_ATTRIBUTE_HIDDEN != 0
