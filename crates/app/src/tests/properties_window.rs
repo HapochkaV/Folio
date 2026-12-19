@@ -850,6 +850,32 @@ fn closing_the_window_stops_the_count(cx: &mut TestAppContext) {
     fs.release(Path::new(r"C:\big\slow"));
 }
 
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_properties_shortcut_opens_selected_file(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        "/Studio",
+        vec![Entry::new("a.txt", EntryKind::File, 31, None, 0)],
+    );
+    let (view, cx) = setup(cx, fs, Arc::new(FakeShell::default()), "/Studio");
+    wait_until(cx, &view, "the folder", loaded("/Studio"));
+    let row = cx.debug_bounds("name:a.txt").expect("file name");
+    cx.simulate_click(row.center(), Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-i");
+    cx.run_until_parked();
+    let props = cx
+        .windows()
+        .into_iter()
+        .find_map(|w| w.downcast::<Properties>())
+        .expect("Properties");
+    assert_eq!(
+        shown_item(props, cx),
+        ("a.txt - Properties".into(), "/Studio".into())
+    );
+}
+
 /// Alt+Enter in a folder opens a window for the selection, one per request; with nothing selected
 /// it is the folder itself.
 #[gpui::test]

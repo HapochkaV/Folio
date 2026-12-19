@@ -162,6 +162,21 @@ impl Workspace {
         self.sync_nav_buttons(cx);
     }
 
+    /// One discrete navigation gesture delivered by AppKit.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn page_swipe(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !SettingsStore::global(cx).read(cx).settings.swipe_nav || cx.has_active_drag() {
+            return;
+        }
+        // Three fingers are local even when toolbar navigation spans tabs.
+        // A one-step history jump keeps the timeline in sync on arrival and
+        // never falls through to a neighbouring tab at either boundary.
+        let view = self.active_view();
+        if let Some(target) = view.read(cx).history_next(back) {
+            self.jump_in_history(view.entity_id(), back, 1, &target, window, cx);
+        }
+    }
+
     /// A sideways scroll anywhere in the window: a two-finger swipe on a precision touchpad goes
     /// back (fingers moving right) or forward, like a browser, once the list can't scroll that
     /// way itself. A mouse wheel tilted sideways sends whole notches and is left alone.

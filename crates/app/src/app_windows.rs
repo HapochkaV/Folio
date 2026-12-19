@@ -492,6 +492,8 @@ fn open_workspace_window(
             ..Default::default()
         },
         move |window, cx| {
+            #[cfg(target_os = "macos")]
+            platform::sys::enable_workspace_swipes(window);
             if let Some(hwnd) = crate::shell::window_ref(window) {
                 platform::sys::label_app_window(hwnd);
             }

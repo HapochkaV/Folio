@@ -109,6 +109,8 @@ fn mac_texts(mut texts: Vec<&'static str>) -> Vec<&'static str> {
     }
     for (key, alt) in [
         ("settings.about", "mac.about"),
+        ("settings.swipe_nav", "mac.swipe_title"),
+        ("settings.swipe_nav_desc", "mac.swipe_desc"),
         ("settings.reset_all_message", "mac.reset"),
     ] {
         texts[places()[key]] = texts[places()[alt]];
@@ -219,6 +221,8 @@ mod tests {
                 #[cfg(target_os = "macos")]
                 let expected = match key.as_str() {
                     "settings.about" => texts["mac.about"].clone(),
+                    "settings.swipe_nav" => texts["mac.swipe_title"].clone(),
+                    "settings.swipe_nav_desc" => texts["mac.swipe_desc"].clone(),
                     "settings.reset_all_message" => texts["mac.reset"].clone(),
                     _ => super::mac_label(key, expected).unwrap_or_else(|| expected.clone()),
                 };

@@ -74,3 +74,47 @@ pub(crate) fn watch_drives() -> flume::Receiver<crate::platform::DriveEvent> {
     });
     rx
 }
+
+pub(crate) fn enable_workspace_swipes(window: &gpui::Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(handle) = HasWindowHandle::window_handle(window)
+        && let RawWindowHandle::AppKit(view) = handle.as_raw()
+    {
+        // SAFETY: GPUI is creating the workspace on the main thread, and the
+        // native handle borrows its NSView until the call returns.
+        unsafe { arke_platform::macos::enable_swipes(view.ns_view.as_ptr()) };
+    }
+}
+
+/// Receive AppKit page swipes separately from continuous two-finger scrolling.
+/// Defer updates so we never re-enter GPUI's current AppKit event handler.
+pub(crate) fn install_swipe_navigation(cx: &mut gpui::App) {
+    static EVENTS: std::sync::OnceLock<flume::Sender<(isize, bool)>> = std::sync::OnceLock::new();
+    extern "C" fn send(number: isize, back: bool) {
+        if let Some(tx) = EVENTS.get() {
+            let _ = tx.try_send((number, back));
+        }
+    }
+    let (tx, rx) = flume::bounded(8);
+    if EVENTS.set(tx).is_err() {
+        return;
+    }
+    arke_platform::macos::watch_swipes(send);
+    cx.spawn(async move |cx| {
+        while let Ok((number, back)) = rx.recv_async().await {
+            cx.update(|cx| {
+                if let Some(handle) = cx
+                    .active_window()
+                    .and_then(|h| h.downcast::<crate::workspace::Workspace>())
+                {
+                    let _ = handle.update(cx, |workspace, window, cx| {
+                        if crate::popup::mac_window_number(window) == Some(number) {
+                            workspace.page_swipe(back, window, cx);
+                        }
+                    });
+                }
+            });
+        }
+    })
+    .detach();
+}

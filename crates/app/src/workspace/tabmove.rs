@@ -66,6 +66,10 @@ pub(super) struct TabLayoutCache {
 }
 
 impl TabLayoutCache {
+    pub(super) fn slot(&self, id: u64) -> Option<Bounds<Pixels>> {
+        self.slots.get(&id).copied()
+    }
+
     /// Forgets the last frame; the next one records what it draws.
     pub(super) fn clear(&mut self) {
         self.room = self.drawn_room().or(self.room);

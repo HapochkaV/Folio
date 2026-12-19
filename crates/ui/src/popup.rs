@@ -27,6 +27,7 @@ mod wayland;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+#[cfg(not(target_os = "macos"))]
 use gpui::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions};
 
 use crate::theme::UiFont as _;
@@ -533,12 +534,15 @@ impl PopupState {
         if let Some(hwnd) = hwnd_of(window) {
             // Only the panel takes the mouse: a press on the room around it for the shadow
             // reaches what is below, as beside a File Explorer menu (#600).
+            #[cfg(not(target_os = "macos"))]
             let area = ScreenRect {
                 left: panel.left - frame.left,
                 top: panel.top - frame.top,
                 right: panel.right - frame.left,
                 bottom: panel.bottom - frame.top,
             };
+            // On macOS PopupView forwards shadow clicks to the owner.
+            #[cfg(not(target_os = "macos"))]
             crate::os_popup::set_hit_area(hwnd, area);
             // An opaque X11 popup, whose room around the panel would show black.
             #[cfg(target_os = "linux")]
@@ -571,8 +575,7 @@ impl PopupState {
             frame.top as f32 + f32::from(position.y) * scale,
         );
         main.update(cx, |_, window, _| {
-            let origin = window.bounds().origin;
-            let main_scale = window.scale_factor();
+            let (origin, main_scale) = screen_space(window);
             let at = point(
                 px(screen.0 / main_scale) - origin.x,
                 px(screen.1 / main_scale) - origin.y,
@@ -691,7 +694,10 @@ pub fn open(
     cx: &mut App,
 ) -> Option<Rc<PopupState>> {
     let (origin, owner_scale, wayland_display) = read_owner(owner, cx)?;
+    #[cfg(target_os = "macos")]
+    let _ = origin;
     // Under Wayland a submenu's popup is a child of its parent level's.
+    #[cfg(not(target_os = "macos"))]
     let wayland_parent = match (wayland_display, &anchor) {
         (Some(_), Anchor::Beside { parent, .. }) => Some(parent.upgrade()?.window.get()?),
         (Some(_), Anchor::At(..) | Anchor::Below { .. }) => Some(owner),
@@ -719,6 +725,7 @@ pub fn open(
     // Made hidden over the monitor's work area, where it gets that monitor's scale, and large
     // enough for the panel's natural size; its first frame fits and places it, and shows it.
     let work = monitor.work;
+    #[cfg(not(target_os = "macos"))]
     let anchor_rect = Bounds::new(
         point(
             px(work.left as f32 / owner_scale) - origin.x,
@@ -737,6 +744,11 @@ pub fn open(
         show: false,
         // Under Wayland these are replaced before it shows (`popup/wayland.rs`), but not its
         // parent: a submenu's is its parent level.
+        // The macOS backend rejects AnchoredPopup. Its PopUp is a non-activating
+        // NSPanel, placed by mac_popup after measuring the actual menu.
+        #[cfg(target_os = "macos")]
+        kind: WindowKind::PopUp,
+        #[cfg(not(target_os = "macos"))]
         kind: WindowKind::AnchoredPopup(PopupOptions {
             parent: wayland_parent.unwrap_or(owner),
             anchor_rect,
@@ -1087,8 +1099,7 @@ impl Render for PopupView {
 
 /// `position` in `window` (logical pixels) on the screen, in physical pixels.
 pub fn to_screen(window: &Window, position: Point<Pixels>) -> (i32, i32) {
-    let origin = window.bounds().origin;
-    let scale = window.scale_factor();
+    let (origin, scale) = screen_space(window);
     (
         phys(f32::from(origin.x + position.x), scale),
         phys(f32::from(origin.y + position.y), scale),
@@ -1137,9 +1148,26 @@ pub fn listener_in<T: 'static, E: ?Sized + 'static>(
     }
 }
 
+fn screen_space(window: &Window) -> (Point<Pixels>, f32) {
+    #[cfg(target_os = "macos")]
+    if let Some(number) = hwnd_of(window) {
+        return (crate::os_popup::origin(number), 1.);
+    }
+    (window.bounds().origin, window.scale_factor())
+}
+
+/// Compare an AppKit gesture's original window to the current one.
+#[cfg(target_os = "macos")]
+pub fn mac_window_number(window: &Window) -> Option<isize> {
+    hwnd_of(window)
+}
+
 fn hwnd_of(window: &Window) -> Option<isize> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
+        #[cfg(target_os = "macos")]
+        // SAFETY: this NSView belongs to the borrowed GPUI window on the UI thread.
+        RawWindowHandle::AppKit(handle) => Some(unsafe { crate::os_popup::window_number(handle) }),
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get()),
         RawWindowHandle::Xcb(handle) => isize::try_from(handle.window.get()).ok(),
         RawWindowHandle::Xlib(handle) => isize::try_from(handle.window).ok(),

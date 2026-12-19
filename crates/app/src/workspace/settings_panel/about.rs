@@ -220,7 +220,7 @@ fn folio_header() -> AnyElement {
                                 .text_size(theme::fs_12())
                                 .text_color(theme::text_muted())
                                 .child(format!(
-                                    "{version}   ·   Preview   ·   {}",
+                                    "{version}   ·   {}",
                                     match std::env::consts::ARCH {
                                         "aarch64" => "Apple silicon",
                                         "x86_64" => "Intel",
@@ -260,7 +260,7 @@ fn folio_header() -> AnyElement {
                 .child(
                     div()
                         .text_color(theme::text_muted())
-                        .child("Folio  ·  HapochkaV  ·  2026-12-19"),
+                        .child("Folio  ·  HapochkaV  ·  2026-12-20"),
                 ),
         )
         .child(about_legal())

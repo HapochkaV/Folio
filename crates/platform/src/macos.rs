@@ -13,6 +13,9 @@ pub mod bin;
 pub mod volumes;
 
 unsafe extern "C" {
+    fn folio_default_app(path: *const c_char) -> *mut c_char;
+    fn folio_enable_swipes(view: *mut std::ffi::c_void);
+    fn folio_watch_swipes(send: extern "C" fn(isize, bool));
     fn arke_trash(path: *const c_char, message: *mut *mut c_char) -> *mut c_char;
     fn arke_locale(language: bool) -> *mut c_char;
     fn arke_click_time() -> f64;
@@ -242,4 +245,28 @@ pub fn is_bundle(path: &Path) -> bool {
         && path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
+}
+
+/// Localized display name of the associated application, read without launching it.
+pub fn default_application(path: &Path) -> Option<String> {
+    let path = name(path).ok()?;
+    // SAFETY: the path lives through the call and the bridge returns null or strdup.
+    unsafe { owned(folio_default_app(path.as_ptr())) }?
+        .into_string()
+        .ok()
+}
+
+/// Install once on the AppKit main thread. Events stay within the application.
+pub fn watch_swipes(send: extern "C" fn(isize, bool)) {
+    // SAFETY: the callback is a static function with the same ABI as the monitor.
+    unsafe { folio_watch_swipes(send) }
+}
+
+/// Enable indirect touch delivery for a Folio workspace.
+///
+/// # Safety
+/// `view` must point to the workspace's live NSView on the AppKit main thread.
+pub unsafe fn enable_swipes(view: *mut std::ffi::c_void) {
+    // SAFETY: the caller borrows a live view for the duration of this call.
+    unsafe { folio_enable_swipes(view) }
 }

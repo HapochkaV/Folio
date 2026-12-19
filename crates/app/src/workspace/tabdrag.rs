@@ -52,6 +52,7 @@ pub(super) fn next_tab_id() -> u64 {
 pub(super) struct TabDrag {
     /// Tab being dragged; dropping on the right half of the content area splits, like Arc.
     pub(super) tab: Option<usize>,
+    pub(super) split_target: Option<u64>,
     /// The tabs' drag to reorder, by tab id: the dragged tab's place stays empty, the others
     /// slide. Shared with the sidebar, which draws the tabs in its list (`TabsSnapshot`).
     pub(super) tabs: std::rc::Rc<Reorder<u64>>,
@@ -250,7 +251,64 @@ fn crosses(from: usize, over: usize, pos: f32, start: f32, len: f32) -> bool {
     (from < over && pos > mid) || (from > over && pos < mid)
 }
 
+/// The outer quarters stay available for a reorder. On vertical tabs this
+/// leaves about 16 points in the middle, and the entire width is usable.
+fn split_zone(bounds: Bounds<Pixels>, point: Point<Pixels>, horizontal: bool) -> bool {
+    if !bounds.contains(&point) {
+        return false;
+    }
+    let (pos, start, length) = if horizontal {
+        (point.x, bounds.left(), bounds.size.width)
+    } else {
+        (point.y, bounds.top(), bounds.size.height)
+    };
+    pos >= start + length * 0.25 && pos <= start + length * 0.75
+}
+
 impl Workspace {
+    fn can_pair(&self, from: usize, into: usize, cx: &App) -> bool {
+        from != into
+            && [from, into].iter().all(|&i| {
+                self.tabs.get(i).is_some_and(|tab| !tab.is_split())
+                    && self.tab_drop_folder(i, cx).is_some()
+            })
+    }
+
+    fn drop_on_tab(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(from) = self.tab_drag.tab.take() else {
+            return;
+        };
+        let Some(source) = self.tabs.get(from).map(|t| t.id) else {
+            return;
+        };
+        let at = window.mouse_position();
+        let center = self
+            .tab_layout
+            .borrow()
+            .slot(id)
+            .is_some_and(|b| split_zone(b, at, Self::horizontal_tabs(cx)));
+        self.tab_drag.split_target = None;
+        if cfg!(target_os = "macos")
+            && center
+            && let Some(into) = self.tabs.iter().position(|tab| tab.id == id)
+            && self.can_pair(from, into, cx)
+        {
+            // An intermediate tab may have slid aside during the drag. Preserve
+            // the original pinning and order before combining the two live panes.
+            self.restore_tabs_origin(cx);
+            self.tab_drag.tabs.end();
+            if let (Some(from), Some(into)) = (
+                self.tabs.iter().position(|t| t.id == source),
+                self.tabs.iter().position(|t| t.id == id),
+            ) {
+                self.merge_tabs(from, into, window, cx);
+            }
+        } else {
+            self.tab_drag.tabs.settle(source, at, 1.);
+        }
+        cx.notify();
+    }
+
     /// A tab reports its bounds during a drag: the dragged tab moves here once its midline is
     /// crossed.
     fn on_tab_drag_move(&mut self, id: u64, e: &DragMoveEvent<DraggedTab>, cx: &mut Context<Self>) {
@@ -260,6 +318,10 @@ impl Workspace {
         let Some(over) = self.tabs.iter().position(|t| t.id == id) else {
             return;
         };
+        if self.tab_drag.split_target == Some(id) && !e.bounds.contains(&e.event.position) {
+            self.tab_drag.split_target = None;
+            cx.notify();
+        }
         if over == from || self.tab_drag.moved {
             return;
         }
@@ -279,6 +341,16 @@ impl Workspace {
             } else {
                 p.x >= b.left() && p.x <= b.right()
             };
+        if cfg!(target_os = "macos") && b.contains(&p) {
+            let center = inside && split_zone(b, p, horizontal) && self.can_pair(from, over, cx);
+            if self.tab_drag.split_target != center.then_some(id) {
+                self.tab_drag.split_target = center.then_some(id);
+                cx.notify();
+            }
+            if center {
+                return;
+            }
+        }
         let (pos, start, len) = if horizontal {
             (p.x, b.left(), b.size.width)
         } else {
@@ -481,18 +553,37 @@ impl Sidebar {
                     this.on_tab_drag_move(id, e, cx);
                 },
             ))
-            // Let go over the tabs: its position was already updated during the drag, so it only
-            // glides into its place. Taken by the slot, which is there for its own tab too (the
-            // dragged tab is hidden, and a hidden tab takes no drop).
-            .on_drop(self.on_window(|this, _: &DraggedTab, window, cx| {
-                if let Some(tab) = this.tab_drag.tab.take().and_then(|ix| this.tabs.get(ix)) {
-                    this.tab_drag
-                        .tabs
-                        .settle(tab.id, window.mouse_position(), 1.);
-                }
-                cx.notify();
+            .on_drop(self.on_window(move |this, _: &DraggedTab, window, cx| {
+                this.drop_on_tab(id, window, cx);
             }))
             .child(inner)
+            .when(tabs.split_target == Some(id), |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(theme::r_8())
+                        .bg(theme::signal_wash())
+                        .border_2()
+                        .border_color(theme::signal())
+                        .flex()
+                        .items_center()
+                        .justify_end()
+                        .pr(theme::s_8())
+                        .child(
+                            div()
+                                .rounded(theme::r_4())
+                                .bg(theme::card())
+                                .p(theme::s_2())
+                                .child(
+                                    svg()
+                                        .path(Icon::Split.path())
+                                        .size(theme::icon())
+                                        .text_color(theme::signal()),
+                                ),
+                        ),
+                )
+            })
             .into_any_element()
     }
 }

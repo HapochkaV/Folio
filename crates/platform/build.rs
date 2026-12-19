@@ -19,7 +19,9 @@ fn main() {
     #[cfg(target_os = "macos")]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rerun-if-changed=src/macos/bridge.m");
+        println!("cargo:rerun-if-changed=src/macos/swipes.m");
         cc::Build::new()
+            .file("src/macos/swipes.m")
             .file("src/macos/bridge.m")
             .flag("-fobjc-arc")
             .flag("-fblocks")

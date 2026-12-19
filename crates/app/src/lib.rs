@@ -613,7 +613,10 @@ fn app_main(mut args: Args) {
         // The integration API (`api.rs`): `WM_COPYDATA` to any window, and the resident pipe.
         let api_queue = start_api(cx, &services);
         #[cfg(target_os = "macos")]
-        commands::mac_menu(cx);
+        {
+            commands::mac_menu(cx);
+            platform::sys::install_swipe_navigation(cx);
+        }
         #[cfg(target_os = "macos")]
         if bench.is_none() {
             let services = services.clone();

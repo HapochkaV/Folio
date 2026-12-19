@@ -461,6 +461,10 @@ pub(crate) const KEYED: Option<&'static str> = Some("\u{1}");
 /// made when the menu is built, never while it is drawn.
 pub(crate) fn show_keys(entries: &mut [MenuEntry], cx: &App) {
     fn key_row(item: &mut MenuItem, cx: &App) {
+        #[cfg(target_os = "macos")]
+        if matches!(item.command, MenuCommand::Properties) && item.shortcut.is_some() {
+            item.shortcut = Some("⌘I");
+        }
         if item.shortcut == KEYED {
             item.shortcut =
                 command_id(item.command).and_then(|id| crate::commands::key_static(id, cx));

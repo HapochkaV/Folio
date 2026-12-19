@@ -5,7 +5,7 @@
 
 Folio is an independent macOS port of [Arke](https://github.com/Koimsurai/Arke) by Koimsurai. It brings Arke’s Rust and GPUI interface to the Mac, including its split view, tab workspaces, and file shelf.
 
-**Development preview for Apple Silicon.** This project is in active development. No signed public installer is available yet.
+**[Folio 0.1.1 for Apple silicon](https://github.com/HapochkaV/Folio/releases/latest)** · Ad hoc signed and not notarized by Apple.
 
 ## Why I use Folio alongside Finder
 

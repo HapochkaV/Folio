@@ -42,3 +42,6 @@ test-support = []
 
 [lints]
 workspace = true
+
+[build-dependencies]
+cc = "1"

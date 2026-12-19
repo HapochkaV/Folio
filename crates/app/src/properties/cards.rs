@@ -436,11 +436,15 @@ impl Properties {
                         .text_color(theme::text())
                         .child(app),
                 )
-                .child(button(
-                    "props-change-app",
-                    t!("props.change"),
-                    cx.listener(|this, _: &ClickEvent, window, _| this.change_default_app(window)),
-                ))
+                .when(!cfg!(target_os = "macos"), |d| {
+                    d.child(button(
+                        "props-change-app",
+                        t!("props.change"),
+                        cx.listener(|this, _: &ClickEvent, window, _| {
+                            this.change_default_app(window)
+                        }),
+                    ))
+                })
                 .into_any_element(),
             ROW_H + 4.,
         ))
@@ -535,7 +539,16 @@ impl Properties {
         Some(field("SHA-256".to_owned(), value, height))
     }
 
-    pub(super) fn security_card(&self, cx: &mut Context<Self>) -> (AnyElement, f32) {
+    pub(super) fn security_card(&self, cx: &mut Context<Self>) -> Option<(AnyElement, f32)> {
+        // The macOS shell has no Windows attribute flags. Keep file verification available.
+        if cfg!(target_os = "macos") {
+            let row = self.checksum_row(cx)?;
+            return Some(card(
+                Icon::Settings,
+                t!("props.attributes").into_owned(),
+                vec![row],
+            ));
+        }
         let mut rows = vec![
             self.attribute_row(
                 "props-readonly",
@@ -590,7 +603,11 @@ impl Properties {
             rows.push(problem_text("props-unblock-error", e));
         }
         rows.extend(self.checksum_row(cx));
-        card(Icon::Settings, t!("props.attributes").into_owned(), rows)
+        Some(card(
+            Icon::Settings,
+            t!("props.attributes").into_owned(),
+            rows,
+        ))
     }
 
     #[expect(

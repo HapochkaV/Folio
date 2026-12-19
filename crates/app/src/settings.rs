@@ -1162,7 +1162,7 @@ pub(crate) struct Settings {
     pub(crate) single_window: bool,
     /// What back and forward move through.
     pub(crate) nav_scope: NavScope,
-    /// A two-finger swipe left or right on a precision touchpad goes back or forward (#70).
+    /// Back/forward gestures. On macOS only three fingers navigate the active pane.
     pub(crate) swipe_nav: bool,
     /// Same-drive Recycle Bin moves done directly instead of through the Windows
     /// engine (`platform/src/windows/fast_recycle.rs`).

@@ -356,9 +356,15 @@ fn a_settings_dropdown_closes_on_a_press_beside_it(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1400.), px(3000.)));
     cx.dispatch_action(crate::workspace::OpenSettings);
     cx.run_until_parked();
-    settings_category(cx, &t!("settings.about"));
+    // The macOS port has no Windows update channel.
+    let (category, buttons): (_, &[&str]) = if cfg!(target_os = "macos") {
+        (t!("settings.page_tabs_windows"), &["tabs"])
+    } else {
+        (t!("settings.about"), &["update", "update-channel"])
+    };
+    settings_category(cx, &category);
     cx.run_until_parked();
-    for id in ["update", "update-channel"] {
+    for &id in buttons {
         let at = cx.debug_bounds(id).expect(id).center();
         cx.simulate_click(at, Modifiers::none());
         cx.run_until_parked();
@@ -2206,4 +2212,72 @@ fn the_arrow_keys_reach_the_icon_row_below_the_last_row_when_the_menu_opens_up(
     assert_eq!(after_keys(cx, "right"), copy);
     assert_eq!(after_keys(cx, "up"), last, "Up from the icon row");
     assert_eq!(after_keys(cx, "down down"), first, "Down from the icon row");
+}
+
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_settings_choices_open_and_apply(cx: &mut TestAppContext) {
+    use crate::settings::TabLayout;
+    let fs = FakeFs::new();
+    fs.insert_dir("/Studio", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, "/Studio");
+    // Fit the full settings window on a single simulated display.
+    let bounds = ScreenRect::new(0, 0, 8000, 10000);
+    crate::popup::set_test_monitors(vec![Monitor {
+        bounds,
+        work: bounds,
+        scale: cx.update(|window, _| window.scale_factor()),
+    }]);
+    cx.simulate_resize(size(px(1400.), px(4200.)));
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    for (category, buttons) in [
+        ("settings.page_general", &["language"][..]),
+        (
+            "settings.appearance",
+            &["dark-style", "ui-scale", "density"],
+        ),
+        (
+            "settings.page_browsing",
+            &[
+                "nav-scope",
+                "default-view",
+                "sort-by",
+                "sort-direction",
+                "folders",
+                "dates",
+                "size-units",
+                "group-rows",
+            ],
+        ),
+        ("settings.search", &["search-default"]),
+        ("settings.context_menu", &["copy-path-style"]),
+        ("settings.page_file_ops", &["drag-default"]),
+        (
+            "settings.page_tabs_windows",
+            &["new-tab", "last-tab", "start", "tabs"],
+        ),
+    ] {
+        settings_category(cx, &t!(category));
+        cx.run_until_parked();
+        for &id in buttons {
+            past_double_click_time(cx);
+            let at = cx.debug_bounds(id).expect(id).center();
+            cx.simulate_click(at, Modifiers::none());
+            cx.run_until_parked();
+            assert_eq!(popups(cx).len(), 1, "{id}");
+            if id == "tabs" {
+                let mut menu = VisualTestContext::from_window(popups(cx)[0], &cx.cx);
+                let option = menu.debug_bounds("tabs-1").expect("horizontal layout");
+                menu.simulate_click(option.center(), Modifiers::none());
+                menu.run_until_parked();
+                cx.run_until_parked();
+                assert_eq!(settings(cx).tab_layout, TabLayout::Horizontal);
+            } else {
+                cx.simulate_keystrokes("escape");
+                cx.run_until_parked();
+            }
+            assert!(popups(cx).is_empty(), "{id} must close");
+        }
+    }
 }

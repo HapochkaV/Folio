@@ -1349,6 +1349,14 @@ fn touchpad_swipes_go_back_and_forward(cx: &mut TestAppContext) {
     swipe(cx, 0.75, 4);
     assert_eq!(at(cx), Some(p(r"C:\b")), "a short swipe doesn't count");
     swipe(cx, 0.75, 12);
+    if cfg!(target_os = "macos") {
+        assert_eq!(at(cx), Some(p(r"C:\b")), "scrolling never goes back");
+        ws.update_in(cx, |ws, w, cx| ws.go_in_history(true, w, cx));
+        wait_until(cx, &view, "back", loaded(r"C:\a"));
+        swipe(cx, -0.75, 12);
+        assert_eq!(at(cx), Some(p(r"C:\a")), "scrolling never goes forward");
+        return;
+    }
     assert_eq!(
         at(cx),
         Some(p(r"C:\a")),
@@ -1408,6 +1416,14 @@ fn precision_touchpad_swipes_go_back_and_forward(cx: &mut TestAppContext) {
     gesture(cx, 30., 0., 2);
     assert_eq!(at(cx), Some(p(r"C:\b")), "a short swipe doesn't count");
     gesture(cx, 45., 2., 8);
+    if cfg!(target_os = "macos") {
+        assert_eq!(at(cx), Some(p(r"C:\b")), "scrolling never goes back");
+        ws.update_in(cx, |ws, w, cx| ws.go_in_history(true, w, cx));
+        wait_until(cx, &view, "back", loaded(r"C:\a"));
+        gesture(cx, -45., -2., 8);
+        assert_eq!(at(cx), Some(p(r"C:\a")), "scrolling never goes forward");
+        return;
+    }
     assert_eq!(
         at(cx),
         Some(p(r"C:\a")),
@@ -4653,7 +4669,7 @@ fn tabs_reorder_with_the_shared_drag(cx: &mut TestAppContext) {
         "a's place is left empty"
     );
     // Past b's middle: a takes its place and b slides up into a's.
-    let over = point(second.center().x, second.center().y + px(4.));
+    let over = point(second.center().x, second.bottom() - px(4.));
     cx.simulate_mouse_move(over, Some(MouseButton::Left), Modifiers::none());
     settle(cx);
     ws.update(cx, |ws, cx| {
@@ -5047,4 +5063,98 @@ fn a_tab_shows_its_folders_custom_icon(cx: &mut TestAppContext) {
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(5));
     }
+}
+
+#[cfg(target_os = "macos")]
+fn pair_by_drag(cx: &mut TestAppContext, layout: crate::settings::TabLayout) {
+    let fs = folders(&["/One", "/Two"]);
+    let (ws, cx) = setup_workspace(cx, fs, "/One");
+    let first = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &first, "one", loaded("/One"));
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .update(cx, |store, cx| store.update(|s| s.tab_layout = layout, cx))
+    });
+    open_tabs(&ws, cx, &["/Two"]);
+    start_tab_drag(cx, 1);
+    let at = cx.debug_bounds("tab-0").expect("first tab").center();
+    drop_tab_at(cx, at);
+    ws.update(cx, |ws, cx| {
+        assert_eq!(all_pane_paths(ws, cx), [vec![p("/One"), p("/Two")]]);
+    });
+    let right = ws.update(cx, |ws, _| ws.pane_views()[1].clone());
+    right.update(cx, |_, cx| cx.emit(ExplorerEvent::ToggleSplit));
+    cx.run_until_parked();
+    ws.update(cx, |ws, cx| {
+        assert_eq!(all_pane_paths(ws, cx), [vec![p("/One")], vec![p("/Two")]])
+    });
+}
+
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_pair_vertical_tabs(cx: &mut TestAppContext) {
+    pair_by_drag(cx, crate::settings::TabLayout::Vertical);
+}
+
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_pair_horizontal_tabs(cx: &mut TestAppContext) {
+    pair_by_drag(cx, crate::settings::TabLayout::Horizontal);
+}
+
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_page_swipe_obeys_preferences(cx: &mut TestAppContext) {
+    let fs = folders(&["/One", "/Two"]);
+    let (ws, cx) = setup_workspace(cx, fs, "/One");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "first", loaded("/One"));
+    view.update(cx, |e, cx| e.navigate(p("/Two"), NavKind::New, cx));
+    wait_until(cx, &view, "second", loaded("/Two"));
+    ws.update_in(cx, |ws, w, cx| ws.page_swipe(true, w, cx));
+    wait_until(cx, &view, "back", loaded("/One"));
+    ws.update_in(cx, |ws, w, cx| ws.page_swipe(false, w, cx));
+    wait_until(cx, &view, "forward", loaded("/Two"));
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx).update(cx, |s, _| s.settings.swipe_nav = false)
+    });
+    ws.update_in(cx, |ws, w, cx| ws.page_swipe(true, w, cx));
+    cx.run_until_parked();
+    assert_eq!(
+        view.update(cx, |v, _| v.display_path().map(Path::to_path_buf)),
+        Some(p("/Two"))
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_page_swipe_stays_in_current_tab_at_both_ends(cx: &mut TestAppContext) {
+    let fs = folders(&["/First", "/Second", "/Third"]);
+    let (ws, cx) = setup_workspace(cx, fs, "/First");
+    let first = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &first, "first tab", loaded("/First"));
+    open_tabs(&ws, cx, &["/Second"]);
+    let second = ws.update(cx, |ws, _| ws.active_view().clone());
+    second.update(cx, |e, cx| e.navigate(p("/Third"), NavKind::New, cx));
+    wait_until(cx, &second, "visit folder", loaded("/Third"));
+    let swipe = |cx: &mut VisualTestContext, back| {
+        ws.update_in(cx, |ws, w, cx| ws.page_swipe(back, w, cx));
+        cx.run_until_parked();
+    };
+    swipe(cx, true);
+    wait_until(cx, &second, "back", loaded("/Second"));
+    swipe(cx, true);
+    assert_eq!(active(&ws, cx), 1, "at start, stay in second tab");
+    swipe(cx, false);
+    wait_until(cx, &second, "forward", loaded("/Third"));
+    swipe(cx, false);
+    assert_eq!(active(&ws, cx), 1);
+    // The toolbar's default cross-tab history still works independently.
+    cx.simulate_keystrokes("alt-left");
+    wait_until(cx, &second, "toolbar back", loaded("/Second"));
+    cx.simulate_keystrokes("alt-left");
+    cx.run_until_parked();
+    assert_eq!(active(&ws, cx), 0);
+    swipe(cx, false);
+    assert_eq!(active(&ws, cx), 0, "at end, stay in first tab");
 }

@@ -254,7 +254,10 @@ pub(crate) use super::windows::file_in_use;
 pub(crate) use super::windows::set_file_times;
 // Unix tests set the access and modification times.
 #[cfg(all(unix, test))]
-pub(crate) fn set_file_times(path: &std::path::Path, when: std::time::SystemTime) -> std::io::Result<()> {
+pub(crate) fn set_file_times(
+    path: &std::path::Path,
+    when: std::time::SystemTime,
+) -> std::io::Result<()> {
     let times = std::fs::FileTimes::new()
         .set_accessed(when)
         .set_modified(when);
@@ -439,3 +442,6 @@ pub(crate) use super::port::sys::{
 pub(crate) use super::windows::dragimage::{
     has_thumbnail_handler, registered_default_icon, registered_type_name,
 };
+
+#[cfg(target_os = "macos")]
+pub(crate) use super::port::sys::{enable_workspace_swipes, install_swipe_navigation};

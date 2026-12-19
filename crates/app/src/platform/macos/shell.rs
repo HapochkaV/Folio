@@ -1,7 +1,7 @@
 //! Arke file operations and macOS system services.
 use crate::shell::{
     ClipboardFiles, FileOp, KnownFolder, OpOutcome, OpProgress, Place, PlaceKind, SettledOp, Shell,
-    ShellError, ShellMenu, ShellMenuEntry, Undo, WallClock, WindowRef, short_time_text,
+    ShellError, ShellMenu, ShellMenuEntry, Undo, WindowRef,
 };
 use arke_platform::macos::{self, volumes};
 use arke_platform::unix::time::{LocalTime, local_time};
@@ -34,35 +34,58 @@ fn launch(args: &[&str], paths: &[PathBuf]) -> Result<(), ShellError> {
     }
 }
 fn local(time: SystemTime) -> Option<LocalTime> {
-    let secs = time.duration_since(UNIX_EPOCH).ok()?.as_secs();
-    local_time(i64::try_from(secs).ok()?)
+    // Round toward minus infinity for timestamps before 1970.
+    let secs = match time.duration_since(UNIX_EPOCH) {
+        Ok(d) => i64::try_from(d.as_secs()).ok()?,
+        Err(e) => {
+            let d = e.duration();
+            -i64::try_from(d.as_secs()).ok()? - i64::from(d.subsec_nanos() != 0)
+        }
+    };
+    local_time(secs)
 }
 
-const fn wall(t: LocalTime) -> WallClock {
-    WallClock {
-        year: t.year as i64,
-        month: t.month,
-        day: t.day,
-        hour: t.hour,
-        minute: t.minute,
+fn calendar(t: LocalTime, with_time: bool) -> String {
+    let date = format!("{:02}.{:02}.{:04}", t.day, t.month, t.year);
+    if with_time {
+        format!("{date} {:02}:{:02}", t.hour, t.minute)
+    } else {
+        date
     }
 }
 
 impl Shell for SystemShell {
-    fn format_time(&self, time: SystemTime) -> String {
-        local(time).map_or_default(|t| {
-            format!(
-                "{:04}-{:02}-{:02} {:02}:{:02}",
-                t.year, t.month, t.day, t.hour, t.minute
-            )
+    fn file_details(&self, path: &Path) -> crate::shell::FileDetails {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::symlink_metadata(path).map_or_default(|meta| crate::shell::FileDetails {
+            accessed: meta.accessed().ok(),
+            size_on_disk: meta.blocks().checked_mul(512),
         })
     }
 
-    fn format_time_short(&self, time: SystemTime) -> String {
-        let (Some(then), Some(now)) = (local(time), local(SystemTime::now())) else {
-            return String::new();
+    fn default_app(&self, path: &Path) -> Option<String> {
+        macos::default_application(path)
+    }
+
+    fn choose_app(&self, path: &Path, _: Option<WindowRef>) -> Result<(), ShellError> {
+        let request = crate::shell::PickRequest {
+            title: t!("props.act_open_with").into_owned(),
+            filter_name: t!("mac.applications").into_owned(),
+            patterns: "*.app".into(),
+            folder: Some(PathBuf::from("/Applications")),
         };
-        short_time_text(wall(then), wall(now), |_| None)
+        if let Some(app) = macos::pick(&request)? {
+            self.run_with_files(&app, &[path.to_owned()])?;
+        }
+        Ok(())
+    }
+
+    fn format_time(&self, time: SystemTime) -> String {
+        local(time).map_or_default(|t| calendar(t, true))
+    }
+
+    fn format_time_short(&self, time: SystemTime) -> String {
+        local(time).map_or_default(|t| calendar(t, false))
     }
 
     fn local_parts(&self, time: SystemTime) -> Option<[u16; 6]> {
@@ -343,5 +366,30 @@ impl Shell for SystemShell {
     }
     fn release_shell_menu(&self, session: u64) {
         MENUS.lock().remove(&session);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mac_calendar_always_includes_the_year() {
+        let t = local(UNIX_EPOCH - std::time::Duration::from_millis(1)).unwrap();
+        assert_eq!(t.second, 59);
+        let t = LocalTime {
+            year: 2026,
+            month: 3,
+            day: 7,
+            hour: 9,
+            minute: 5,
+            ..t
+        };
+        assert_eq!(calendar(t, false), "07.03.2026");
+        assert_eq!(calendar(t, true), "07.03.2026 09:05");
+        let now = SystemTime::now();
+        let date = SystemShell.format_time_short(now);
+        assert_eq!(date.len(), 10);
+        assert!(SystemShell.format_time(now).starts_with(&date));
     }
 }

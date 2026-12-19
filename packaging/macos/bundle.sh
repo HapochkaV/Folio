@@ -23,7 +23,7 @@ cat > "$bundle/Info.plist" <<PLIST
 <key>CFBundleName</key><string>Folio</string>
 <key>CFBundleIconFile</key><string>Folio.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>NSAppleEventsUsageDescription</key><string>Folio запрашивает у Finder список элементов Корзины для отображения в окне. Файлы не изменяются.</string>
 <key>CFBundleDocumentTypes</key><array><dict>
@@ -51,7 +51,7 @@ for side in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$bundle/Resources/Folio.icns"
 cp LICENSE NOTICE THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.md "$bundle/Resources/"
-echo "Folio for macOS, modified 2026-12-19. Source https://github.com/HapochkaV/Folio" > "$bundle/Resources/MODIFICATIONS.txt"
+echo "Folio for macOS, modified 2026-12-20. Source https://github.com/HapochkaV/Folio" > "$bundle/Resources/MODIFICATIONS.txt"
 install -m 755 "$target/$profile/arke" "$bundle/MacOS/Folio"
 codesign --force --sign - "$target/Folio.app"
 codesign --verify --strict "$target/Folio.app"

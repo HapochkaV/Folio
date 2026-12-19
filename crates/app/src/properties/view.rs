@@ -317,7 +317,9 @@ impl Properties {
             .child(
                 div()
                     .id("props-titlebar")
-                    .when(cfg!(target_os = "macos"), |d| d.ml(px(76.)))
+                    .when(cfg!(target_os = "macos"), |d| {
+                        d.ml(px(78.)).justify_center().mr(px(78.))
+                    })
                     .caption_area(WindowControlArea::Drag)
                     .flex_1()
                     .h_full()
@@ -330,7 +332,7 @@ impl Properties {
                             .path(Icon::Info.path())
                             .size(theme::icon())
                             .flex_none()
-                            .text_color(theme::text_muted()),
+                            .text_color(theme::signal()),
                     )
                     .child(
                         div()
@@ -341,7 +343,9 @@ impl Properties {
                             .child(title),
                     ),
             )
-            .child(div().pr(theme::s_8()).child(caption_buttons(window)))
+            .when(!cfg!(target_os = "macos"), |d| {
+                d.child(div().pr(theme::s_8()).child(caption_buttons(window)))
+            })
             .into_any_element()
     }
 
@@ -422,7 +426,11 @@ impl Render for Properties {
             let time = self.time_card();
             // A drive has no attributes to set here, nor has anything in an archive.
             let settable = !self.is_drive() && !self.is_archived();
-            let security = settable.then(|| self.security_card(cx));
+            let security = if settable {
+                self.security_card(cx)
+            } else {
+                None
+            };
             let space = self.space_card();
             // Where the attributes and the space card go: in two columns, wherever the sides end
             // up closest in height, so the shorter one doesn't leave a blank below it.

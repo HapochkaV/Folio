@@ -408,6 +408,7 @@ pub(super) struct TabsSnapshot {
     pub(super) active: usize,
     /// The tab being dragged (`TabDrag::tab`).
     pub(super) dragged: Option<usize>,
+    pub(super) split_target: Option<u64>,
     /// The tabs' slides (`TabDrag::tabs`).
     pub(super) reorder: Rc<crate::reorder::Reorder<u64>>,
     /// Where the tabs are drawn (`Workspace::tab_layout`).
@@ -419,6 +420,7 @@ impl PartialEq for TabsSnapshot {
         self.rows == other.rows
             && self.active == other.active
             && self.dragged == other.dragged
+            && self.split_target == other.split_target
             && Rc::ptr_eq(&self.reorder, &other.reorder)
             && Rc::ptr_eq(&self.layout, &other.layout)
     }
@@ -1094,6 +1096,7 @@ impl Workspace {
             rows,
             active: self.active,
             dragged: self.tab_drag.tab,
+            split_target: self.tab_drag.split_target,
             reorder: Rc::clone(&self.tab_drag.tabs),
             layout: Rc::clone(&self.tab_layout),
         };

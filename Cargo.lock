@@ -511,6 +511,7 @@ name = "arke-ui"
 version = "0.0.0"
 dependencies = [
  "arke-core",
+ "cc",
  "gpui-pre",
  "gpui-pre-windows",
  "log",

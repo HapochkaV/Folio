@@ -186,3 +186,14 @@ void *arke_finder_trash(size_t *size, bool *success) {
     *success = listing != nil;
     return copyBytes(listing, size);
 }
+
+char *folio_default_app(const char *path) {
+    @autoreleasepool {
+        NSURL *app = [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:fileURL(path)];
+        if (!app) return NULL;
+        NSString *label = [NSFileManager.defaultManager displayNameAtPath:app.path];
+        if ([label.pathExtension.lowercaseString isEqualToString:@"app"])
+            label = label.stringByDeletingPathExtension;
+        return label.UTF8String ? strdup(label.UTF8String) : NULL;
+    }
+}
