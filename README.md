@@ -111,8 +111,30 @@ English · Deutsch · Español · Français · Italiano · Polski · Português 
 
 1. Download **Folio-0.1.1-macOS-arm64.zip** from the [GitHub release](https://github.com/HapochkaV/Folio/releases/tag/0.1.1).
 2. Unzip it and drag **Folio.app** to **Applications**.
+3. On a Mac with **Apple silicon**, open **Folio.app** from **Applications**.
 
-The build is for **Apple silicon**. It is ad hoc signed and has not been notarized by Apple. macOS may block the first launch. The release page includes the SHA-256 checksum.
+### If Apple can’t verify Folio
+
+Folio 0.1.1 has an ad hoc signature and hasn’t been notarized by Apple. These steps apply only if macOS says Apple can’t verify that Folio is free of malware.
+
+**Stop if macOS says the app is damaged or will harm your Mac.** [Apple explains the different warnings](https://support.apple.com/en-us/102445).
+
+1. Click **Done**. Continue only if you trust the source and the ZIP’s SHA-256 matches the one on the release page.
+2. Open **Apple menu → System Settings → Privacy & Security**. Scroll down to **Security** and find **Folio.app**.
+3. Click **Open Anyway** next to Folio. Confirm **Open** and authenticate if prompted. The exception applies only to Folio.
+
+**No button?** Try opening Folio from **Applications** again, then return to **Privacy & Security**. [Apple says the button is available for about an hour](https://support.apple.com/en-us/guide/mac-help/mh40616/mac) after a launch attempt.
+
+<details>
+<summary><strong>How to check the ZIP in Terminal</strong></summary>
+
+For the original filename in Downloads, run the command below. Compare the full result with the [release checksum](https://github.com/HapochkaV/Folio/releases/tag/0.1.1).
+
+```sh
+shasum -a 256 "$HOME/Downloads/Folio-0.1.1-macOS-arm64.zip"
+```
+
+</details>
 
 <details>
 <summary><strong>Build from source</strong></summary>
