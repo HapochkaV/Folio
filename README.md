@@ -1,24 +1,80 @@
-<p align="center"><img src="crates/app/assets/brand/folio.svg" width="112" alt="Folio"></p>
-<h1 align="center">Folio for macOS</h1>
-<p align="center"><strong>Two folders, one window.</strong><br>Keep the source and destination side by side while you work.</p>
-<p align="center">English · <a href="README.ru.md">Русский</a> · <a href="#project-and-license">License and credits</a></p>
+<p align="center">
+  <img src="docs/images/folio/header.svg" width="100%" alt="Folio for macOS">
+</p>
+<p align="center">
+  <strong>A free, open-source dual-pane file manager for macOS.</strong><br>
+  Keep two folders side by side, search across a project and collect files for one transfer.
+</p>
+<p align="center">
+  <a href="https://github.com/HapochkaV/Folio/releases/latest"><strong>Download for Apple silicon ↓</strong></a> &nbsp; · &nbsp;
+  <a href="#installation">Install</a> &nbsp; · &nbsp;
+  <a href="README.ru.md">Русский</a> &nbsp; · &nbsp;
+  <a href="#project-and-license">Based on Arke</a>
+</p>
 
-Folio is an independent macOS port of [Arke](https://github.com/Koimsurai/Arke) by Koimsurai. It brings Arke’s Rust and GPUI interface to the Mac, including its split view, tab workspaces, and file shelf.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/panes-dark.png">
+  <img src="docs/images/folio/panes-light.png" width="100%" alt="Folio with nine illustrations in Prints on the left and the Exports folder in list view on the right">
+</picture>
 
-**[Folio 0.1.1 for Apple silicon](https://github.com/HapochkaV/Folio/releases/latest)** · Ad hoc signed and not notarized by Apple.
+## Two folders, one window
 
-## Why I use Folio alongside Finder
+I use Folio when I’m putting a project together. I keep **Exports** open on the right and browse the artwork on the left. The source can show big thumbnails while the destination stays a compact list.
 
-When I put together a project, the files usually start in several folders. In Folio I can keep the destination open on the right, browse the source on the left, and collect files on the shelf as I go.
+- **Pair two tabs.** Drag a folder tab onto the center of another. Drop near an edge to reorder them. Leaving split view restores both tabs.
+- **Collect files on the Shelf.** Pick files from several folders, open the destination, then copy or move the whole selection in one go.
+- **Save a workspace.** Give a group of tabs a name and reopen it when you return to the project.
 
-| Task | How Folio helps |
+## Find the right file
+
+Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>F</kbd> to search a folder and its subfolders. Here, typing `poster` finds nine images across three collections. The **Location** column shows where each one lives. Select a result to check the artwork in the preview pane.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/search-dark.png">
+  <img src="docs/images/folio/search-light.png" width="100%" alt="Search results for poster in Alpine, Seaside and Celestial, with a preview of Lagoon Poster.png and three items on the Shelf">
+</picture>
+
+Search feels fast in my day-to-day work, just as it did in Arke. I haven’t run speed benchmarks against Arke or Finder.
+
+## On the Mac
+
+| Action | How |
 | --- | --- |
-| Sort a folder of downloads | Open two panes inside one window. Each side keeps its own location. |
-| Switch between projects | Save a set of tabs as a workspace and bring them back together. |
-| Gather files scattered across folders | Put items on the shelf, then choose their destination in one pass. |
-| Check a delivery | Browse an archive and preview a text file before deciding what to extract. |
+| Back or forward in the active pane | Swipe right or left with **three fingers**. Two fingers scroll. |
+| Focus the search box | <kbd>⌘</kbd> <kbd>F</kbd> |
+| Enter a folder path | <kbd>⌘</kbd> <kbd>L</kbd> |
+| Check file properties | <kbd>⌘</kbd> <kbd>I</kbd> or right-click → **Properties** |
+| Browse apps | Open **Applications** in the sidebar. Double-click an app icon to launch it. |
 
-These are workflow preferences. I haven’t benchmarked Folio against Finder.
+Folio includes all 15 interface languages from Arke. You can use it alongside Finder without changing how macOS opens folders.
+
+## Installation
+
+1. Download **Folio-0.1.1-macOS-arm64.zip** from the [GitHub release](https://github.com/HapochkaV/Folio/releases/tag/0.1.1).
+2. Unzip it and drag **Folio.app** to **Applications**.
+
+The build is for **Apple silicon**. It is ad hoc signed and has not been notarized by Apple. macOS may block the first launch. The release page includes the SHA-256 checksum.
+
+<details>
+<summary><strong>Build from source</strong></summary>
+
+The release was built with Xcode 27.2 and Rust 1.100.0 on Apple silicon.
+
+```sh
+git clone https://github.com/HapochkaV/Folio.git
+cd Folio
+CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 ./packaging/macos/bundle.sh --release
+open target/Folio.app
+```
+
+</details>
+
+<details>
+<summary><strong>Current limits</strong></summary>
+
+macOS may restrict access to Trash. Folio can request a read-only listing from Finder with your permission. Whole-disk indexing, automatic updates and administrator-assisted app installation are unavailable in this release.
+
+</details>
 
 ## Project and license
 

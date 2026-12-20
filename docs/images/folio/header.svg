@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="220" viewBox="0 0 1280 220" role="img" aria-labelledby="name scene">
+  <title id="name">Folio for macOS</title>
+  <desc id="scene">The Folio mark beside two windows that share a mountain skyline.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".25">
+      <stop stop-color="#10172e"/><stop offset=".55" stop-color="#172448"/><stop offset="1" stop-color="#165970"/>
+    </linearGradient>
+    <linearGradient id="tile" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#364272"/><stop offset="1" stop-color="#11142e"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".5" y2="1">
+      <stop stop-color="#b2fff0"/><stop offset="1" stop-color="#34dbc7"/>
+    </linearGradient>
+    <linearGradient id="water" x2="1" y2="0">
+      <stop stop-color="#2e6494"/><stop offset="1" stop-color="#52dac6"/>
+    </linearGradient>
+    <clipPath id="bounds"><rect width="1280" height="220" rx="25"/></clipPath>
+    <clipPath id="windows">
+      <rect x="695" y="36" width="235" height="158" rx="14"/>
+      <rect x="944" y="36" width="235" height="158" rx="14"/>
+    </clipPath>
+    <path id="ridge" d="M490 220 663 116 722 149 815 65 895 135 964 100 1051 148 1131 87 1280 154V220Z"/>
+    <path id="near" d="M592 220 715 132 780 166 848 107 975 181 1092 119 1138 143 1257 63 1280 83V220Z"/>
+    <path id="lake" d="M525 220Q666 158 827 182T1130 158Q1204 132 1280 152V220Z"/>
+  </defs>
+  <g clip-path="url(#bounds)">
+    <path fill="url(#sky)" d="M0 0H1280V220H0Z"/>
+    <g xmlns:xlink="http://www.w3.org/1999/xlink">
+      <use xlink:href="#ridge" fill="#3a769b" opacity=".32"/>
+      <use xlink:href="#near" fill="#0e243e" opacity=".65"/>
+      <use xlink:href="#lake" fill="#2eabb4" opacity=".35"/>
+      <g clip-path="url(#windows)">
+        <path fill="#23486b" d="M685 30H1189V199H685Z"/>
+        <circle cx="1038" cy="100" r="45" fill="#ffe399"/>
+        <use xlink:href="#ridge" fill="#6093b9"/>
+        <path fill="#c5f6ef" d="M770 106 815 65 865 109 833 94 815 108 801 90Z"/>
+        <use xlink:href="#near" fill="#163957"/>
+        <use xlink:href="#lake" fill="url(#water)"/>
+        <path d="M820 194Q942 152 1059 174T1191 166V208H820Z" fill="#7feede"/>
+      </g>
+    </g>
+    <g fill="none" stroke="#bcfdf4" stroke-width="1.6" opacity=".7">
+      <rect x="695" y="36" width="235" height="158" rx="14"/>
+      <rect x="944" y="36" width="235" height="158" rx="14"/>
+    </g>
+    <g fill="#c2fff3">
+      <circle cx="621" cy="79" r="2"/><circle cx="850" cy="21" r="1.8"/><circle cx="734" cy="78" r="2"/>
+      <circle cx="1218" cy="65" r="2.5"/><circle cx="901" cy="67" r="1.5"/><circle cx="1143" cy="59" r="2"/>
+      <path d="M655 30q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9M1107 6q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8M756 49q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6"/>
+    </g>
+    <g transform="translate(42 22) scale(.172)">
+      <rect x="100" y="100" width="824" height="824" rx="188" fill="url(#tile)" stroke="#58678a" stroke-width="8"/>
+      <path fill="url(#paper)" d="M297 766V387c0-74 56-127 127-127h322c0 93-60 160-157 160H458v187c0 94-66 159-161 159Z"/>
+      <path fill="#fff" d="M501 620V473h181c0 84-58 147-146 147Z"/>
+    </g>
+    <g fill="#fff" fill-rule="evenodd">
+      <path d="M236 74H289V87H251V106H280V119H251V145H236Z"/>
+      <path d="M313 90c-17 0-28 11-28 28s11 28 28 28 28-11 28-28-11-28-28-28Zm0 12c8 0 13.5 6 13.5 16s-5.5 16-13.5 16-13.5-6-13.5-16 5.5-16 13.5-16Z"/>
+      <path d="M349 72H363V145H349ZM374 91H388V145H374Z"/>
+      <circle cx="381" cy="76" r="8"/>
+      <path d="M424 90c-17 0-28 11-28 28s11 28 28 28 28-11 28-28-11-28-28-28Zm0 12c8 0 13.5 6 13.5 16s-5.5 16-13.5 16-13.5-6-13.5-16 5.5-16 13.5-16Z"/>
+    </g>
+    <text x="476" y="143" fill="#96e9dc" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="30">for macOS</text>
+  </g>
+</svg>
