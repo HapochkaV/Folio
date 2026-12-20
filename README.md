@@ -3,7 +3,7 @@
 </p>
 <p align="center">
   <strong>A free, open-source dual-pane file manager for macOS.</strong><br>
-  Keep two folders side by side, search across a project and collect files for one transfer.
+  Keep two folders in view, search across a project and gather files for one transfer.
 </p>
 <p align="center">
   <a href="https://github.com/HapochkaV/Folio/releases/latest"><strong>Download for Apple silicon ↓</strong></a> &nbsp; · &nbsp;
@@ -17,26 +17,78 @@
   <img src="docs/images/folio/panes-light.png" width="100%" alt="Folio with nine illustrations in Prints on the left and the Exports folder in list view on the right">
 </picture>
 
-## Two folders, one window
+## Why Folio?
 
-I use Folio when I’m putting a project together. I keep **Exports** open on the right and browse the artwork on the left. The source can show big thumbnails while the destination stays a compact list.
+Say you’re assembling a print order. You need to see which posters you’ve already exported while you pick the next one.
 
-- **Pair two tabs.** Drag a folder tab onto the center of another. Drop near an edge to reorder them. Leaving split view restores both tabs.
-- **Collect files on the Shelf.** Pick files from several folders, open the destination, then copy or move the whole selection in one go.
-- **Save a workspace.** Give a group of tabs a name and reopen it when you return to the project.
+1. **Pair two tabs.** Drag one tab onto the center of another. Keep large thumbnails in **Prints** on the left and a compact list in **Exports** on the right. Drop near an edge to reorder tabs instead.
+2. **Gather the files.** Add posters from different folders to the **Shelf**. Add a spreadsheet with the print sizes, then copy or move the whole set together.
+3. **Pick up where you left off.** Save the tabs as a workspace. Reopen it tomorrow with the same folders side by side.
 
-## Find the right file
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/photos-dark.png">
+        <img src="docs/images/folio/photos-light.png" width="100%" alt="Photos view showing a grid of landscape illustrations and a November 2026 date selector">
+      </picture>
+      <br><strong>Browse by date</strong><br>
+      Switch to Photos to see the artwork at its original aspect ratio. Sort by date to jump through the collection on a timeline.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/archive-dark.png">
+        <img src="docs/images/folio/archive-light.png" width="100%" alt="Eclipse Proof.png selected and previewed inside Proofs.zip">
+      </picture>
+      <br><strong>Look inside a ZIP</strong><br>
+      Choose <strong>Open as a folder</strong> and select an image to preview it before extracting anything.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/workspaces-dark.png">
+        <img src="docs/images/folio/workspaces-light.png" width="100%" alt="Workspaces dialog with three saved projects, including Poster studio with three tabs and four panes">
+      </picture>
+      <br><strong>Reopen a project</strong><br>
+      Save a set of tabs and split panes under one name. Opening a workspace replaces unpinned tabs and keeps pinned tabs open.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/layout-dark.png">
+        <img src="docs/images/folio/layout-light.png" width="100%" alt="Edit layout showing three tab positions and a drop target for hiding buttons">
+      </picture>
+      <br><strong>Put tabs where you want them</strong><br>
+      Choose the sidebar, title bar or a separate row. Drag toolbar buttons to rearrange them or hide the ones you rarely use.
+    </td>
+  </tr>
+</table>
 
-Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>F</kbd> to search a folder and its subfolders. Here, typing `poster` finds nine images across three collections. The **Location** column shows where each one lives. Select a result to check the artwork in the preview pane.
+## Search across a project
+
+Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>F</kbd> to search a folder and its subfolders. Here, `poster` finds nine images across three collections. The **Location** column tells you which folder each came from. Select a result to check the artwork while the list stays in view.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/search-dark.png">
   <img src="docs/images/folio/search-light.png" width="100%" alt="Search results for poster in Alpine, Seaside and Celestial, with a preview of Lagoon Poster.png and three items on the Shelf">
 </picture>
 
-Search feels fast in my day-to-day work, just as it did in Arke. I haven’t run speed benchmarks against Arke or Finder.
+Try `poster type:image size:<1mb dm:2026` to find images with “poster” in the name, under 1 MB and modified in 2026. Remove any filter to widen the search.
 
-## On the Mac
+Search feels fast to me, just as it did in Arke. I haven’t benchmarked it against Arke or Finder.
+
+## Folio and Finder
+
+Use Folio alongside Finder. Installing it leaves your default folder settings alone.
+
+| Task | Folio | Finder |
+| --- | --- | --- |
+| Keep two folders in view | Pair two tabs in one window and choose a view for each pane. | Arrange two [Finder windows](https://support.apple.com/en-mo/guide/mac-help/mchlp1032/mac) side by side. |
+| Check a ZIP | Browse the archive and preview an image inside it. | Double-click the ZIP to [expand it](https://support.apple.com/en-euro/guide/mac-help/mchlp2528/27/mac/27) with the default setup. |
+| Rename a batch | Give three PNGs one name to get `Coast (1).png`, `Coast (2).png` and `Coast (3).png`. | [Rename multiple items](https://support.apple.com/guide/mac-help/mchlp1144/mac) to replace part of a name, add text or choose a numbering format. |
+
+<details>
+<summary><strong>Mac shortcuts, gestures and apps</strong></summary>
 
 | Action | How |
 | --- | --- |
@@ -46,7 +98,14 @@ Search feels fast in my day-to-day work, just as it did in Arke. I haven’t run
 | Check file properties | <kbd>⌘</kbd> <kbd>I</kbd> or right-click → **Properties** |
 | Browse apps | Open **Applications** in the sidebar. Double-click an app icon to launch it. |
 
-Folio includes all 15 interface languages from Arke. You can use it alongside Finder without changing how macOS opens folders.
+</details>
+
+<details>
+<summary><strong>15 interface languages</strong></summary>
+
+English · Deutsch · Español · Français · Italiano · Polski · Português (Brasil) · Русский · Українська · Tiếng Việt · ภาษาไทย · 한국어 · 日本語 · 简体中文 · 繁體中文
+
+</details>
 
 ## Installation
 
@@ -78,6 +137,8 @@ macOS may restrict access to Trash. Folio can request a read-only listing from F
 
 ## Project and license
 
-Folio is a modified version of [Koimsurai/Arke](https://github.com/Koimsurai/Arke/tree/5336b7c2c0c8b4e9ecea9019e949df6c61feb747), based on Arke 0.14.0. Arke © 2026 Koimsurai. Folio is maintained independently by [HapochkaV](https://github.com/HapochkaV) and is not an official Arke release.
+Folio brings [Koimsurai/Arke](https://github.com/Koimsurai/Arke/tree/5336b7c2c0c8b4e9ecea9019e949df6c61feb747) 0.14.0 to macOS. Arke © 2026 Koimsurai. The original Rust and GPUI project provides the file browser, search, Shelf and workspaces.
+
+[HapochkaV](https://github.com/HapochkaV) maintains this independent port. The Mac changes include three-finger history navigation, application icons and the ability to pair two existing tabs by dragging one onto the other. Folio is not an official Arke release.
 
 Folio is free software under the [GNU AGPL version 3 only](LICENSE), without warranty. See [NOTICE](NOTICE), [third-party notices](THIRD_PARTY_NOTICES.md) and [dependency licenses](THIRD_PARTY_LICENSES.md).
