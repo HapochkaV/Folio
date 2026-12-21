@@ -1633,3 +1633,49 @@ fn the_drop_menu_lists_the_folders_drop_handlers(cx: &mut TestAppContext) {
     assert_eq!(*shell.shell_invoked.lock(), [(200, 3)]);
     assert!(shell.ops().is_empty(), "nothing moved or copied by Arke");
 }
+
+/// Drive the window boundary with GPUI's test window and inspect the payload before
+/// AppKit takes ownership. A cancelled session must not schedule a file operation.
+#[cfg(target_os = "macos")]
+#[gpui::test]
+fn mac_drag_handoff_preserves_selection_and_does_not_delete(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let fs = FakeFs::new();
+    let root = "/tmp/Folio source";
+    let names = ["a #100% ?.txt", "УП 東京.txt"];
+    fs.insert_dir(root, names.iter().map(|n| file(n, 3)).collect());
+    let shell = Arc::new(FakeShell::default());
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), root);
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(root));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("cmd-a");
+    let (bounds, row) = view.update(cx, |v, _| (v.list_bounds_for_test(), v.row_height()));
+    let start = point(bounds.left() + px(60.), bounds.top() + row * 0.5);
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(
+        start + point(px(30.), px(4.)),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    assert!(shell.dragged_out.lock().is_empty());
+    cx.simulate_mouse_move(
+        point(px(-20.), start.y),
+        Some(MouseButton::Left),
+        Modifiers::none(),
+    );
+    cx.run_until_parked();
+    let sent = shell.dragged_out.lock();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].len(), names.len());
+    for name in names {
+        assert!(sent[0].contains(&PathBuf::from(root).join(name)));
+    }
+    assert_eq!(
+        *shell.dragged_out_offers.lock(),
+        [crate::shell::DragOffers::ALL]
+    );
+    assert!(shell.ops().is_empty());
+    cx.update(|_, cx| assert!(!cx.has_active_drag()));
+}

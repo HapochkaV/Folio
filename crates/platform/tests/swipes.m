@@ -41,15 +41,15 @@ int main(void) {
         assert([s touches:sample(2,0.2,0) time:1.1] == FolioNone);
         assert([s touches:sample(3,0,0) time:2] == FolioNone);
         assert([s touches:sample(3,0.01,0) time:2.1] == FolioNone);
-        assert([s touches:sample(3,0.12,0.01) time:2.2] == FolioBack);
+        assert([s touches:sample(3,0.12,0.01) time:2.2] == FolioForward);
         assert([s touches:sample(3,0.2,0.01) time:2.3] == FolioNone);
         assert([s touches:sample(0,0,0) time:3] == FolioNone);
         Swipe *native = [Swipe new];
         native.timestamp = 3.02;
-        native.deltaX = 1;
+        native.deltaX = 1; // Left
         assert([s swipe:(id)native] == FolioNone);
         assert([s touches:sample(3,0,0) time:4] == FolioNone);
-        assert([s touches:sample(3,-0.12,0) time:4.1] == FolioForward);
+        assert([s touches:sample(3,-0.12,0) time:4.1] == FolioBack);
         assert([s touches:sample(3,0,0) time:5] == FolioNone);
         assert([s touches:sample(3,0.08,0.2) time:5.1] == FolioNone);
         assert([s touches:sample(4,0,0) time:6] == FolioNone);
@@ -63,6 +63,7 @@ int main(void) {
         native.timestamp = 8.12;
         assert([s swipe:(id)native] == FolioNone);
         assert([s touches:sample(3,0,0) time:9] == FolioNone);
+        // A native swipe has the opposite sign to raw finger movement.
         native.timestamp = 9.05;
         assert([s swipe:(id)native] == FolioBack);
         assert([s touches:sample(3,0.2,0) time:9.1] == FolioNone);
@@ -70,8 +71,16 @@ int main(void) {
         assert([s touches:sample(0,0,0) time:10.05] == FolioNone);
         native.timestamp = 10.1;
         native.phase = NSEventPhaseEnded;
-        native.deltaX = -1;
+        native.deltaX = -1; // Right
         assert([s swipe:(id)native] == FolioForward);
+        // A left swipe already handled through touches cannot step back twice.
+        assert([s touches:sample(3,0,0) time:11] == FolioNone);
+        assert([s touches:sample(3,-0.1,0) time:11.1] == FolioBack);
+        native.timestamp = 11.12;
+        native.deltaX = 1;
+        assert([s swipe:(id)native] == FolioNone);
+        assert([s touches:sample(3,0,0) time:12] == FolioNone);
+        native.timestamp = 12.1;
         native.phase = NSEventPhaseCancelled;
         assert([s swipe:(id)native] == FolioNone);
     }

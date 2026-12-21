@@ -30,6 +30,12 @@ pub(super) enum OnRelease {
     Unselect,
 }
 
+/// Command extends the selection on macOS, including search results and marquee starts.
+pub(super) fn selection_keys(mut keys: gpui::Modifiers) -> gpui::Modifiers {
+    keys.control |= cfg!(target_os = "macos") && keys.platform;
+    keys
+}
+
 /// What a left press on item `ix` of `list` does to `selection`, the same in a folder's list
 /// and in search results: Shift selects a range (keeping the rest with Ctrl), Ctrl toggles,
 /// a plain press selects only the item. A press on a selected item keeps the selection, as in
@@ -953,7 +959,7 @@ impl Explorer {
         self.press.row = true;
         // A press decides the selection; a pending point-to-select must not undo it.
         self.press.hover_pick = None;
-        let m = event.modifiers;
+        let m = selection_keys(event.modifiers);
         self.press.rename_wait = None;
         self.press.rename = None;
         let alt_props_opened = std::mem::take(&mut self.press.alt_props_opened);
@@ -1014,7 +1020,7 @@ impl Explorer {
             self.open_row_in_tab(ix, m.shift, cx);
         }
         if let Some(base) = marquee_base {
-            self.start_row_marquee(ix, event.position, base);
+            self.start_row_marquee(ix, event.position, base, m.control);
         }
         cx.notify();
     }
@@ -1161,6 +1167,13 @@ impl Explorer {
             {
                 return;
             }
+            // Resting on one of several selected hits keeps them, so they can be dragged (#1949).
+            if self.search_pick.picked
+                && self.search_pick.selection.len() > 1
+                && self.search_pick.selection.contains(name)
+            {
+                return;
+            }
             self.search_select_only(ix);
             self.press.on_release = None;
             cx.notify();
@@ -1171,6 +1184,11 @@ impl Explorer {
             return;
         }
         if self.selection.len() == 1 && self.selection.contains(name) && self.cursor == Some(ix) {
+            return;
+        }
+        // Resting on one of several selected items keeps them, so the user can press on it and
+        // drag them all (#1949).
+        if self.selection.len() > 1 && self.selection.contains(name) {
             return;
         }
         self.selection.select_only(&view, ix);
@@ -1193,7 +1211,7 @@ impl Explorer {
         event: &gpui::ClickEvent,
         cx: &mut Context<Self>,
     ) -> bool {
-        let m = event.modifiers();
+        let m = selection_keys(event.modifiers());
         let previous = self.press.last_open.take();
         if crate::prefs::single_click()
             && m.alt

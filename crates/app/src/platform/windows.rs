@@ -1341,7 +1341,7 @@ impl Shell for WinShell {
             if crate::shell::runs_itself(path) || path.as_os_str().len() >= 240 {
                 return None;
             }
-            handler_progid(path).map(|progid| progid.to_lowercase())
+            handler_progid(path).map(|progid| (path.parent().map(Path::to_path_buf), progid.to_lowercase()))
         });
         let mut failed = Vec::new();
         for group in groups {

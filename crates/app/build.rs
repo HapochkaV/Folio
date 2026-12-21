@@ -90,7 +90,13 @@ fn pack_documents(root: &Path) {
         println!("cargo:rerun-if-changed={}", path.display());
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|err| panic!("cannot read {}: {err}", path.display()));
-        pack(&format!("{name}.z"), &text);
+        // Keep upstream history in the source tree, outside Folio's offline release notes.
+        let text = if name.starts_with("CHANGELOG") {
+            text.split("<!-- upstream-history -->").next().unwrap_or_default()
+        } else {
+            &text
+        };
+        pack(&format!("{name}.z"), text);
     }
 }
 

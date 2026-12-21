@@ -620,7 +620,7 @@ pub(super) struct Awaited {
     /// "New folder…" / "New file…" on a folder item, waiting for that folder's listing.
     create: Option<PendingCreate>,
     /// After delete, wait for the items to disappear, then select the item at this index.
-    reselect: Option<(Vec<Arc<str>>, usize)>,
+    pub(crate) reselect: Option<(Vec<Arc<str>>, usize)>,
 }
 
 impl Awaited {
@@ -2364,7 +2364,7 @@ impl Explorer {
 
     // ───────────────────────── Delete ─────────────────────────
 
-    pub(super) fn delete_files(
+    pub(crate) fn delete_files(
         &mut self,
         _: &DeleteFiles,
         window: &mut Window,
@@ -3851,8 +3851,9 @@ impl Explorer {
         }
         // Delete, copy and move change free space, so refresh the sidebar capacity bars.
         self.refresh_disk_space();
-        if verb == "recycle.restore" {
-            // Items moved out of the bin by a paste: the Recycle Bin page lists it again.
+        if matches!(verb, "recycle.restore" | "op.recycle") {
+            // Items moved out of the bin by a paste, or into it by a delete: the Recycle Bin page
+            // lists it again (#1881).
             crate::recycle_bin::bin_changed(cx);
         }
         // Shelf items may have been moved or deleted.

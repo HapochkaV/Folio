@@ -4,8 +4,13 @@
 #import <objc/runtime.h>
 
 typedef NS_ENUM(NSInteger, FolioDirection) {
-    FolioForward = -1, FolioNone = 0, FolioBack = 1
+    FolioBack = -1, FolioNone = 0, FolioForward = 1
 };
+
+// Physical finger movement in trackpad coordinates: left goes back, right goes forward.
+static FolioDirection directionForMotion(CGFloat dx) {
+    return dx < 0 ? FolioBack : dx > 0 ? FolioForward : FolioNone;
+}
 
 @interface FolioPageSwipe : NSObject
 - (FolioDirection)touches:(NSSet<NSTouch *> *)touches time:(NSTimeInterval)now;
@@ -67,7 +72,7 @@ typedef NS_ENUM(NSInteger, FolioDirection) {
         // All three fingers must travel together, at least 6% of the
         // trackpad's width. A tap, pinch or vertical swipe cannot qualify.
         if (fabs(dx) < 0.06 || fabs(dx) < 1.5 * fabs(dy)) return FolioNone;
-        FolioDirection next = dx > 0 ? FolioBack : FolioForward;
+        FolioDirection next = directionForMotion(dx);
         if (direction && direction != next) return FolioNone;
         direction = next;
     }
@@ -85,7 +90,9 @@ typedef NS_ENUM(NSInteger, FolioDirection) {
         fabs(event.deltaX) <= fabs(event.deltaY)) return FolioNone;
     _threeUntil = 0;
     _finished = YES;
-    return event.deltaX > 0 ? FolioBack : FolioForward;
+    // NSEventTypeSwipe reports +1 for left and -1 for right (NSEvent.h),
+    // the opposite sign to the change in NSTouch.normalizedPosition.x.
+    return directionForMotion(-event.deltaX);
 }
 @end
 

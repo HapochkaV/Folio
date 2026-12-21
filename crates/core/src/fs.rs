@@ -413,6 +413,36 @@ impl Fs for RealFs {
         Ok(Entry::from_metadata(&name, &meta, || path.to_path_buf()))
     }
 
+    // APFS may resolve a stale spelling after a case-only rename. Ask the vnode
+    // for its actual name without following a symlink or opening file contents.
+    #[cfg(target_os = "macos")]
+    fn listed_name(&self, path: &Path) -> Option<String> {
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+        use std::os::unix::ffi::OsStrExt as _;
+        debug_assert_not_ui_thread("listed_name", path);
+        let name = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
+        // SAFETY: the NUL-terminated path is live, and O_CREAT is not requested.
+        let raw = unsafe {
+            libc::open(
+                name.as_ptr(),
+                libc::O_EVTONLY | libc::O_SYMLINK | libc::O_CLOEXEC | libc::O_NONBLOCK,
+            )
+        };
+        if raw < 0 {
+            return None;
+        }
+        // SAFETY: open returned a new, owned descriptor.
+        let fd = unsafe { OwnedFd::from_raw_fd(raw) };
+        let mut buf = [0u8; libc::PATH_MAX as usize];
+        // SAFETY: F_GETPATH needs a writable MAXPATHLEN buffer and a live descriptor.
+        if unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETPATH, buf.as_mut_ptr()) } < 0 {
+            return None;
+        }
+        let bytes = std::ffi::CStr::from_bytes_until_nul(&buf).ok()?.to_bytes();
+        let listed = Path::new(std::ffi::OsStr::from_bytes(bytes)).file_name()?;
+        (path.file_name() != Some(listed)).then(|| listed.to_string_lossy().into_owned())
+    }
+
     #[cfg(windows)]
     fn listed_name(&self, path: &Path) -> Option<String> {
         debug_assert_not_ui_thread("listed_name", path);
@@ -660,7 +690,27 @@ fn arm_watcher(
     if mode == notify::RecursiveMode::Recursive {
         return crate::tree_watch::arm(path, on_event);
     }
+    // FSEvents sends canonical paths (/private/var, resolved symlinks). The
+    // listing matches its original parent exactly. Translate the root once per
+    // watch, retaining the event's child spelling even if it has been removed.
+    #[cfg(target_os = "macos")]
+    let alias = path
+        .canonicalize()
+        .ok()
+        .filter(|real| real != path)
+        .map(|real| (real, path.to_path_buf()));
     let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+        #[cfg(target_os = "macos")]
+        let res = res.map(|mut event| {
+            if let Some((real, shown)) = &alias {
+                for path in &mut event.paths {
+                    if let Ok(rest) = path.strip_prefix(real) {
+                        *path = shown.join(rest);
+                    }
+                }
+            }
+            event
+        });
         forward(&on_event, res);
     })
     .map_err(io::Error::other)?;

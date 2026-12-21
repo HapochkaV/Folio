@@ -310,6 +310,17 @@ pub fn purge_trash(
     run.finish(false)
 }
 
+// Count attempted entries even when an error skips the rest of the loop body.
+struct DeleteStep<'a>(&'a OpProgress);
+
+impl Drop for DeleteStep<'_> {
+    fn drop(&mut self) {
+        if !self.0.cancel.load(Ordering::Relaxed) {
+            self.0.work_done.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
 /// The user cancelled.
 #[derive(Debug)]
 struct Cancelled;
@@ -874,10 +885,18 @@ impl<'a> Run<'a> {
                 return Ok(());
             }
         };
+        // Discover the work as we descend, without a second walk. Move cleanup already
+        // counts copied bytes. Keep done/total for the top-level selection only.
+        if only.is_none() {
+            self.progress
+                .work_total
+                .fetch_add(names.len() as u64, Ordering::Relaxed);
+        }
         for name in names {
             if only.is_none() && self.cancelled() {
                 return Err(Cancelled);
             }
+            let _step = only.is_none().then(|| DeleteStep(self.progress));
             let path = folder.join(&name);
             let item = Src {
                 path: &path,
@@ -2358,6 +2377,9 @@ mod tests {
         assert!(!dir.exists());
         assert_eq!(undo, None);
         assert_eq!(progress.done.load(Ordering::Relaxed), 2);
+        // Two roots and five children, including a symlink counted once.
+        assert_eq!(progress.work_total.load(Ordering::Relaxed), 7);
+        assert_eq!(progress.work_done.load(Ordering::Relaxed), 7);
     }
 
     /// A folder, as looked at before, is only opened while its name is still that folder: a link

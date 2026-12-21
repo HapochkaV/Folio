@@ -448,6 +448,15 @@ pub(crate) struct Keys {
 
 impl From<gpui::Modifiers> for Keys {
     fn from(modifiers: gpui::Modifiers) -> Self {
+        // Map Finder's Option / Command / Command+Option to copy / move / alias.
+        #[cfg(target_os = "macos")]
+        if !modifiers.control && (modifiers.alt || modifiers.platform) {
+            return Self {
+                ctrl: modifiers.alt,
+                shift: modifiers.platform,
+                alt: false,
+            };
+        }
         Self {
             ctrl: modifiers.control,
             shift: modifiers.shift,
@@ -2661,6 +2670,24 @@ mod tests {
         assert_eq!(hint(drag(Source::Virtual, ROW)), None);
         assert_eq!(hint(drag(Source::Files, Target::Shelf)), None);
         assert_eq!(hint(drag(Source::Files, Target::Nothing)), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_drag_modifiers_follow_finder() {
+        for (alt, platform, expected) in [
+            (true, false, Transfer::Copy),
+            (false, true, Transfer::Move),
+            (true, true, Transfer::Link),
+        ] {
+            let keys = Keys::from(gpui::Modifiers {
+                alt,
+                platform,
+                ..Default::default()
+            });
+            assert_eq!(keyed(keys), Some(expected));
+            assert!(!keys.alt);
+        }
     }
 
     #[test]

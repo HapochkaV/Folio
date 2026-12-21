@@ -1275,6 +1275,10 @@ const SHARED_STATE: &[(&str, &str)] = &[
         "display preference: set only through its setter, which bumps prefs::Revision",
     ),
     (
+        "prefs.rs PREVIEW_ROOM",
+        "display preference: set only through its setter, which bumps prefs::Revision",
+    ),
+    (
         "prefs.rs PREVIEW_W",
         "display preference: set only through its setter, which bumps prefs::Revision",
     ),
@@ -2327,7 +2331,11 @@ const ASKS_FOR_A_SERVER: &[(&str, usize, &str)] = &[
         1,
         "the name of a saved server",
     ),
-    ("core/remote.rs", 1, "where it is defined"),
+    (
+        "core/remote.rs",
+        2,
+        "where it is defined, and a remote address logged without its user",
+    ),
     (
         "core/site.rs",
         2,
@@ -2561,10 +2569,17 @@ fn window_refreshes_are_listed() {
 
 /// Locale texts that name a key a command has by default although it isn't Arke's key, each with
 /// why.
-const KEY_IN_TEXT_ALLOWED: &[(&str, &str)] = &[(
-    "report.paste_hint",
-    "Ctrl+V in a web form of another program, not Paste in Arke",
-)];
+const KEY_IN_TEXT_ALLOWED: &[(&str, &str)] = &[
+    (
+        "report.paste_hint",
+        "Ctrl+V in a web form of another program, not Paste in Arke",
+    ),
+    (
+        "menuorder.keys",
+        "Alt with the arrows on a row of the menu order's lists: the rows' own keys in their own \
+         key context (menu_editor::bind_keys), not Go up",
+    ),
+];
 
 /// The ways a default key chord (`ctrl-shift-n`) is written in a text: the modifiers as the
 /// languages call them, the arrow keys as arrows or names. Empty for a chord too plain to look for

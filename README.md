@@ -92,7 +92,7 @@ Use Folio alongside Finder. Installing it leaves your default folder settings al
 
 | Action | How |
 | --- | --- |
-| Back or forward in the active pane | Swipe right or left with **three fingers**. Two fingers scroll. |
+| Back or forward in the active pane | Swipe **three fingers** left to go back or right to go forward. Two fingers scroll. |
 | Focus the search box | <kbd>⌘</kbd> <kbd>F</kbd> |
 | Enter a folder path | <kbd>⌘</kbd> <kbd>L</kbd> |
 | Check file properties | <kbd>⌘</kbd> <kbd>I</kbd> or right-click → **Properties** |
@@ -109,13 +109,13 @@ English · Deutsch · Español · Français · Italiano · Polski · Português 
 
 ## Installation
 
-1. Download **Folio-0.1.1-macOS-arm64.zip** from the [GitHub release](https://github.com/HapochkaV/Folio/releases/tag/0.1.1).
+1. Download **Folio-0.1.2-macOS-arm64.zip** from the [GitHub release](https://github.com/HapochkaV/Folio/releases/tag/0.1.2).
 2. Unzip it and drag **Folio.app** to **Applications**.
 3. On a Mac with **Apple silicon**, open **Folio.app** from **Applications**.
 
 ### If Apple can’t verify Folio
 
-Folio 0.1.1 has an ad hoc signature and hasn’t been notarized by Apple. These steps apply only if macOS says Apple can’t verify that Folio is free of malware.
+Folio 0.1.2 has an ad hoc signature and hasn’t been notarized by Apple. These steps apply only if macOS says Apple can’t verify that Folio is free of malware.
 
 **Stop if macOS says the app is damaged or will harm your Mac.** [Apple explains the different warnings](https://support.apple.com/en-us/102445).
 
@@ -128,10 +128,10 @@ Folio 0.1.1 has an ad hoc signature and hasn’t been notarized by Apple. These 
 <details>
 <summary><strong>How to check the ZIP in Terminal</strong></summary>
 
-For the original filename in Downloads, run the command below. Compare the full result with the [release checksum](https://github.com/HapochkaV/Folio/releases/tag/0.1.1).
+For the original filename in Downloads, run the command below. Compare the full result with the [release checksum](https://github.com/HapochkaV/Folio/releases/tag/0.1.2).
 
 ```sh
-shasum -a 256 "$HOME/Downloads/Folio-0.1.1-macOS-arm64.zip"
+shasum -a 256 "$HOME/Downloads/Folio-0.1.2-macOS-arm64.zip"
 ```
 
 </details>

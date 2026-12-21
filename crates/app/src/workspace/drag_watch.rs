@@ -256,7 +256,7 @@ fn hand_drag_to_windows(
                 shell.drag_out_remote(items, pending.image.as_ref(), after_lost_press, &copies)
             }
             (None, None) => {
-                // Where the system's drag runs in the window's own event loop (Linux), it is
+                // Where the system's drag runs in the window's own event loop (Linux and macOS), it is
                 // started here and ends later; elsewhere `drag_out` runs it to its end.
                 let started = cx
                     .update_window(handle, |_, window, cx| {

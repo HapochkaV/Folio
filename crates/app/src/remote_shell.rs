@@ -1115,14 +1115,9 @@ impl arke_remote::dav::Transport for NoHttp {
     }
 }
 
-/// Windows' phones and other devices, or in a `demo-devices` build a made-up one
-/// ([`crate::demo_phone`]).
+/// The portable devices supported by this platform.
 fn system_portable() -> Arc<dyn arke_remote::mtp::Portable> {
-    let system: Arc<dyn arke_remote::mtp::Portable> =
-        Arc::new(crate::platform::sys::SystemPortable::new());
-    #[cfg(feature = "demo-devices")]
-    let system = crate::demo_phone::portable(system);
-    system
+    Arc::new(crate::platform::sys::SystemPortable::new())
 }
 
 /// The app's remote hub: host keys in `%APPDATA%\Arke\known_hosts`, downloads

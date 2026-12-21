@@ -4,7 +4,7 @@
 
 mod admin;
 mod clipboard;
-mod drag_out;
+use super::unix::drag_out;
 pub(crate) use super::unix::file_ops;
 pub(crate) use super::unix::http;
 mod icons;

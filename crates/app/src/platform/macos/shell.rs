@@ -146,7 +146,7 @@ impl Shell for SystemShell {
             ("Music", "place.music", KnownFolder::Music),
             ("Movies", "place.videos", KnownFolder::Videos),
         ] {
-            let path = home.join(dir);
+            let path = macos::user_folder(dir).unwrap_or_else(|| home.join(dir));
             if path.is_dir() {
                 places.push(Place {
                     label: t!(key).into_owned(),
@@ -195,6 +195,40 @@ impl Shell for SystemShell {
     fn is_fixed_disk(&self, path: &Path) -> bool {
         volumes::volume(path).is_some_and(|(p, remote)| !remote && !p.starts_with("/Volumes"))
     }
+    fn start_drag_out(
+        &self,
+        paths: &[PathBuf],
+        offers: crate::shell::DragOffers,
+        after_lost_press: bool,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) -> Option<flume::Receiver<crate::shell::DragOutEnd>> {
+        super::drag_out::start(paths, offers, after_lost_press, window, cx)
+    }
+
+    fn open_many(
+        &self,
+        paths: &[PathBuf],
+        _sort: Option<arke_core::SortSpec>,
+    ) -> Vec<(PathBuf, ShellError)> {
+        let mut failed = Vec::new();
+        for group in crate::shell::open_groups(paths, macos::application_path) {
+            // Launch Services resolves each URL. Keep the argv size below Darwin's limit,
+            // even for long file names. Retrying a partial failure could reopen documents.
+            for batch in group.chunks(128) {
+                if let Err(error) = launch(&[], batch) {
+                    let reason = error.to_string();
+                    failed.extend(
+                        batch.iter().map(|path| {
+                            (path.clone(), std::io::Error::other(reason.clone()).into())
+                        }),
+                    );
+                }
+            }
+        }
+        failed
+    }
+
     fn open(&self, path: &Path, _sort: Option<arke_core::SortSpec>) -> Result<(), ShellError> {
         launch(&[], &[path.into()])
     }
@@ -316,6 +350,7 @@ impl Shell for SystemShell {
     fn shortcut_target(&self, path: &Path) -> Option<(PathBuf, bool)> {
         let target = path.read_link().ok()?;
         let target = path.parent()?.join(target);
+        let target = target.canonicalize().unwrap_or(target);
         let dir = target.is_dir();
         Some((target, dir))
     }

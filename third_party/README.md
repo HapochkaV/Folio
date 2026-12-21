@@ -909,3 +909,11 @@ With them, tests read what a screen reader is given through `Window::debug_a11y_
 
 The `examples`, `tests` and `benches` folders and their
 `Cargo.toml` entries are left out. Offered upstream; drop this copy once a gpui-pre has it.
+
+### Folio on macOS
+
+`gpui-pre-macos` 0.3.14 is the same Apache-2.0 crate previously used from crates.io
+(SHA-256 `23eeb64494000782e17b0ae0ec2c402ba7d76e5918a6af4759e60094fc8d6dcf`).
+The local patch in `src/window.rs` connects the existing GPUI drag handoff to
+AppKit's file URL writers, operation mask and session completion. Keep it paired
+with `gpui-pre/src/window.rs` when upgrading. See `gpui-pre-macos/LICENSE-APACHE`.

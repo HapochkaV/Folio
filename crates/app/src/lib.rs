@@ -84,8 +84,6 @@ mod cli;
 mod cloud_places;
 mod commands;
 mod crashlog;
-#[cfg(feature = "demo-devices")]
-mod demo_phone;
 mod disk_turns;
 mod drive_check;
 mod explorer;
@@ -101,6 +99,7 @@ mod global_search;
 mod home;
 mod instance;
 mod key_reorder;
+mod known_places;
 mod layout;
 #[cfg(windows)]
 mod legacy_tools;

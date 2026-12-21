@@ -13,6 +13,8 @@ pub mod bin;
 pub mod volumes;
 
 unsafe extern "C" {
+    fn folio_user_folder(name: *const c_char) -> *mut c_char;
+    fn folio_application_path(path: *const c_char) -> *mut c_char;
     fn folio_default_app(path: *const c_char) -> *mut c_char;
     fn folio_enable_swipes(view: *mut std::ffi::c_void);
     fn folio_watch_swipes(send: extern "C" fn(isize, bool));
@@ -245,6 +247,20 @@ pub fn is_bundle(path: &Path) -> bool {
         && path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("app"))
+}
+
+/// Resolve a standard user location without creating it.
+pub fn user_folder(folder: &str) -> Option<PathBuf> {
+    let folder = CString::new(folder).ok()?;
+    // SAFETY: the string lives through the call. The bridge returns null or strdup.
+    unsafe { owned(folio_user_folder(folder.as_ptr())) }.map(PathBuf::from)
+}
+
+/// Use the bundle path as a grouping key. Display names need not be unique.
+pub fn application_path(path: &Path) -> Option<PathBuf> {
+    let path = name(path).ok()?;
+    // SAFETY: the path lives through the call. The bridge returns null or strdup.
+    unsafe { owned(folio_application_path(path.as_ptr())) }.map(PathBuf::from)
 }
 
 /// Localized display name of the associated application, read without launching it.

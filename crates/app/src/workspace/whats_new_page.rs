@@ -1023,7 +1023,9 @@ impl Render for WhatsNewPage {
                                         ),
                                     ),
                             )
-                            .child(div().flex().child(star_line())),
+                            .when(!cfg!(target_os = "macos"), |d| {
+                                d.child(div().flex().child(star_line()))
+                            }),
                     ),
             )
     }

@@ -11,6 +11,9 @@ shows this file, then that one.
 - Copyright © Zed Industries, Inc.
 - Source: <https://github.com/zed-industries/zed/tree/main/crates/gpui>
 
+Folio modifies the macOS backend in `third_party/gpui-pre-macos/src/window.rs` for native
+drag sessions (2026-12-21). Its Apache-2.0 license is retained in that directory.
+
 Arke depends on GPUI as a library. `crates/ui/src/text_input.rs` is adapted from GPUI's
 `examples/input.rs` (single-line input and IME handling); the file header notes the source and
 the changes. Full license text: in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) (under

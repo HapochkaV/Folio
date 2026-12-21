@@ -482,6 +482,22 @@ impl DragPreview {
                 Self::stage_remote(paths, id, shelf, &source.read(cx).services.clone(), cx);
             }
         } else {
+            // NSURL needs a directory hint. Mark only the outgoing copy, using the
+            // snapshot taken at mouse-down rather than stat'ing network files on the UI thread.
+            #[cfg(target_os = "macos")]
+            let paths = {
+                let mut paths = paths;
+                if let Some(start) = dragged.start(cx) {
+                    for (path, (item, directory)) in paths.iter_mut().zip(&start.items) {
+                        if *directory && path == item {
+                            path.push("");
+                        }
+                    }
+                } else if paths.len() == 1 && preview.kind == FileKind::Folder {
+                    paths[0].push("");
+                }
+                paths
+            };
             cx.set_global(PendingDragOut {
                 paths,
                 remote: None,

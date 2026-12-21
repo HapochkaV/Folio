@@ -691,18 +691,20 @@ impl Workspace {
         }
     }
 
-    /// Closes Settings and shows `path`, selected, in the active tab (not in File Explorer:
-    /// someone who opens folders in Arke expects Arke here too).
+    /// Shows `path`, selected, in Arke (not in File Explorer: someone who opens folders in Arke
+    /// expects Arke here too). It goes through the same call as every other "show in Arke": a tab
+    /// already showing the folder comes forward, else a new tab opens, and Settings stays where it
+    /// is (#2045).
     fn reveal_in_tab(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        let Some((folder, name)) = arke_core::path::folder_and_name(path) else {
             return;
         };
-        self.close_settings(&CloseSettings, window, cx);
-        let name = Arc::from(name.to_string_lossy().as_ref());
-        let dir = dir.to_path_buf();
-        self.active_view().clone().update(cx, |v, cx| {
-            v.navigate_selecting(dir, arke_core::NavKind::New, Some(name), cx);
-        });
+        self.open_external(
+            arke_core::takeover::Target::Folder(folder),
+            vec![Arc::from(name)],
+            window,
+            cx,
+        );
     }
 
     /// Whether the active tab is showing Settings.
@@ -1447,7 +1449,7 @@ impl SettingsPanel {
             if let Some(editor) = &self.menu_editor
                 && def.id == registry::PageId::ContextMenu
             {
-                return super::menu_editor::draw(editor, s, &ui, cx);
+                return super::menu_editor::draw(editor, s, &ui, window, cx);
             }
             search::page(selected);
             let cards = registry::draw_page(def.id, &page, cx);

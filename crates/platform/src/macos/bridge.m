@@ -187,6 +187,29 @@ void *arke_finder_trash(size_t *size, bool *success) {
     return copyBytes(listing, size);
 }
 
+char *folio_user_folder(const char *name) {
+    @autoreleasepool {
+        NSDictionary *folders = @{@"Desktop": @(NSDesktopDirectory),
+                                  @"Documents": @(NSDocumentDirectory),
+                                  @"Downloads": @(NSDownloadsDirectory),
+                                  @"Pictures": @(NSPicturesDirectory),
+                                  @"Music": @(NSMusicDirectory),
+                                  @"Movies": @(NSMoviesDirectory)};
+        NSNumber *kind = folders[@(name)];
+        if (!kind) return NULL;
+        NSURL *url = [NSFileManager.defaultManager URLForDirectory:kind.unsignedIntegerValue
+                       inDomain:NSUserDomainMask appropriateForURL:nil create:NO error:NULL];
+        return url.fileSystemRepresentation ? strdup(url.fileSystemRepresentation) : NULL;
+    }
+}
+
+char *folio_application_path(const char *path) {
+    @autoreleasepool {
+        NSURL *app = [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:fileURL(path)];
+        return app.fileSystemRepresentation ? strdup(app.fileSystemRepresentation) : NULL;
+    }
+}
+
 char *folio_default_app(const char *path) {
     @autoreleasepool {
         NSURL *app = [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:fileURL(path)];
