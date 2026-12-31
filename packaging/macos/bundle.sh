@@ -23,9 +23,9 @@ cat > "$bundle/Info.plist" <<PLIST
 <key>CFBundleName</key><string>Folio</string>
 <key>CFBundleIconFile</key><string>Folio.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleVersion</key><string>6</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>NSAppleEventsUsageDescription</key><string>Folio запрашивает у Finder список элементов Корзины для отображения в окне. Файлы не изменяются.</string>
+<key>NSAppleEventsUsageDescription</key><string>Folio requests read-only access to Finder to display the contents of the Trash. No files are modified.</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Folder</string>
 <key>CFBundleTypeRole</key><string>Viewer</string>
@@ -51,7 +51,7 @@ for side in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$bundle/Resources/Folio.icns"
 cp LICENSE NOTICE THIRD_PARTY_LICENSES.md THIRD_PARTY_NOTICES.md "$bundle/Resources/"
-echo "Folio for macOS, modified 2026-12-21. Source https://github.com/HapochkaV/Folio" > "$bundle/Resources/MODIFICATIONS.txt"
+echo "Folio for macOS, modified 2026-12-31. Source https://github.com/HapochkaV/Folio" > "$bundle/Resources/MODIFICATIONS.txt"
 install -m 755 "$target/$profile/arke" "$bundle/MacOS/Folio"
 codesign --force --sign - "$target/Folio.app"
 codesign --verify --strict "$target/Folio.app"

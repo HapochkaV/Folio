@@ -13,6 +13,7 @@ pub mod bin;
 pub mod volumes;
 
 unsafe extern "C" {
+    fn folio_quarantine(path: *const c_char, source: *const c_char) -> bool;
     fn folio_user_folder(name: *const c_char) -> *mut c_char;
     fn folio_application_path(path: *const c_char) -> *mut c_char;
     fn folio_default_app(path: *const c_char) -> *mut c_char;
@@ -122,6 +123,32 @@ pub fn pick(request: &PickRequest) -> io::Result<Option<PathBuf>> {
     };
     // SAFETY: result is null on cancel, otherwise strdup'd.
     Ok(unsafe { owned(raw) }.map(PathBuf::from))
+}
+/// Ask for a single folder, using the File Provider locations in the native sidebar.
+pub fn pick_folder(title: &str, start: Option<&Path>) -> io::Result<Option<PathBuf>> {
+    let folder = start.map(name).transpose()?;
+    let title = CString::new(title)?;
+    // SAFETY: strings live through the synchronous panel. Null patterns select directory mode.
+    let result = unsafe {
+        arke_pick(
+            title.as_ptr(),
+            folder.as_ref().map_or(null(), |f| f.as_ptr()),
+            null(),
+        )
+    };
+    // SAFETY: null on cancel or an owned strdup buffer.
+    Ok(unsafe { owned(result) }.map(PathBuf::from))
+}
+/// Preserve Gatekeeper checks for a release downloaded by the built-in client.
+pub fn quarantine_download(path: &Path, source: &str) -> io::Result<()> {
+    let path = name(path)?;
+    let source = CString::new(source)?;
+    // SAFETY: strings live through the synchronous call.
+    if unsafe { folio_quarantine(path.as_ptr(), source.as_ptr()) } {
+        Ok(())
+    } else {
+        Err(io::Error::other("macOS quarantine"))
+    }
 }
 /// Pasteboard generation, also used to scope Arke's Cut operation.
 pub fn sequence() -> u32 {

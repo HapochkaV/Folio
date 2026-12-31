@@ -24,6 +24,10 @@ impl Explorer {
     pub(super) fn handle_event(&mut self, event: AppEvent, cx: &mut Context<Self>) {
         match event {
             AppEvent::Places(mut places) => {
+                #[cfg(target_os = "macos")]
+                if let Some(store) = crate::settings::SettingsStore::try_global(cx) {
+                    crate::platform::cloud::append_places(&mut places, &store.read(cx).settings);
+                }
                 // The first places of a window: Quick Access pins from File Explorer (#45).
                 crate::quick_access::refresh(&self.services.shell, places.clone(), cx);
                 crate::quick_access::note_default_folders(&places, cx);

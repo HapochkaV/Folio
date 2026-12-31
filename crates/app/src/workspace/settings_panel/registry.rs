@@ -452,7 +452,6 @@ impl Row {
                     | "external-preview"
                     | "external-preview-switch"
                     | "external-copy"
-                    | "update"
                     | "whats-new"
                     | "whats-new-auto"
                     | "setup-guide"
@@ -1159,6 +1158,23 @@ pub(super) static ROWS: &[Row] = &[
     .sub()
     .words(&["home", "hide", "history", "privacy"])
     .holds(on_off!(home_recent_files)),
+    #[cfg(target_os = "macos")]
+    Row::new(
+        (P::SidebarHome, G::Sidebar, 60),
+        "mac-cloud",
+        "mac.cloud",
+        files::cloud,
+    )
+    .words(&[
+        "iCloud Drive",
+        "Google Drive",
+        "Dropbox",
+        "OneDrive",
+        "File Provider",
+    ])
+    .holds(plain!(cloud_folders, |s| std::borrow::Cow::Owned(
+        s.cloud_folders.len().to_string()
+    ))),
     // File operations.
     Row::new(
         (P::FileOps, G::Copy, 10),
@@ -1441,7 +1457,10 @@ pub(super) static ROWS: &[Row] = &[
         (P::About, G::AboutRows, 10),
         "update",
         "update.title",
+        #[cfg(not(target_os = "macos"))]
         about::update,
+        #[cfg(target_os = "macos")]
+        super::mac_update::draw,
     ),
     Row::new(
         (P::About, G::AboutRows, 20),

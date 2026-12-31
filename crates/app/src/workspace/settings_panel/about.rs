@@ -260,7 +260,33 @@ fn folio_header() -> AnyElement {
                 .child(
                     div()
                         .text_color(theme::text_muted())
-                        .child("Folio  ·  HapochkaV  ·  2026-12-20"),
+                        .child("Folio  ·  HapochkaV  ·  2026-12-31"),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(theme::s_12())
+                .child(
+                    Link::new(
+                        "folio-star",
+                        t!("settings.star_on_github").replace("Arke", "Folio"),
+                    )
+                    .key_stop()
+                    .on_click(|_, _, cx| {
+                        super::super::update_page::open_url(crate::build_info::SOURCE_URL, cx);
+                    }),
+                )
+                .child(
+                    Link::new("folio-ideas", t!("report.title").into_owned())
+                        .key_stop()
+                        .on_click(|_, _, cx| {
+                            super::super::update_page::open_url(
+                                "https://github.com/HapochkaV/Folio/issues/new/choose",
+                                cx,
+                            );
+                        }),
                 ),
         )
         .child(about_legal())

@@ -978,6 +978,9 @@ pub(crate) struct Settings {
     pub(crate) version: u32,
     /// Pinned folders that do not fit on the tiles: the list under the tiles, in user order.
     pub(crate) pinned: Vec<PathBuf>,
+    /// File Provider folders explicitly picked by the user, keyed by service.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub(crate) cloud_folders: std::collections::BTreeMap<String, PathBuf>,
     /// Favorites that are files (#348, #375), in `pinned` with the folders: their rows open the
     /// file instead of listing a folder, and they stay in the list, off the tiles. Kept apart so
     /// the sidebar never asks the disk which favorite is a file.
@@ -1380,6 +1383,7 @@ impl Default for Settings {
         Self {
             version: SETTINGS_VERSION,
             pinned: Vec::new(),
+            cloud_folders: Default::default(),
             favorites: None,
             quick_access_seen: None,
             recycle_pinned: true,

@@ -48,6 +48,8 @@ mod context_menu;
 mod exclude_box;
 mod files;
 mod general;
+#[cfg(target_os = "macos")]
+mod mac_update;
 mod registry;
 mod reset;
 mod rows;
@@ -194,6 +196,8 @@ pub(crate) struct SettingsPanel {
     pub(super) menu_editor: Option<super::menu_editor::Editor>,
     /// About › Updates: the download route (`update_route.rs`).
     route_input: Entity<TextInput>,
+    #[cfg(target_os = "macos")]
+    mac_update: mac_update::State,
     /// The external copy and preview programs' command lines (`external.rs`).
     copy_input: Entity<TextInput>,
     preview_input: Entity<TextInput>,
@@ -928,6 +932,8 @@ impl SettingsPanel {
             menu_rows: super::menuprefs::RowKeys::default(),
             menu_editor: None,
             route_input,
+            #[cfg(target_os = "macos")]
+            mac_update: Default::default(),
             copy_input,
             preview_input,
             switch_input,

@@ -1,22 +1,12 @@
-//! Arke's mark in the UI: 16 px at the top of the sidebar and a larger one on the About page.
-//!
-//! The mark is multi-color, so it is a PNG (`cargo run -p genicon` renders it from the SVGs at 2x)
-//! rather than an SVG drawn as a one-color mask like the UI icons.
-
+//! Folio's mark. The sidebar reserves space for the native window controls on macOS.
 use std::sync::{Arc, LazyLock};
 
 use gpui::{AnyElement, Image, ImageFormat, IntoElement, ParentElement, Styled, div, img};
 
 use crate::theme;
 
-static SMALL: LazyLock<Arc<Image>> =
-    LazyLock::new(|| png(include_bytes!("../assets/brand/arke-32.png")));
-#[cfg(target_os = "macos")]
 static LARGE: LazyLock<Arc<Image>> =
     LazyLock::new(|| png(include_bytes!("../assets/brand/folio-128.png")));
-#[cfg(not(target_os = "macos"))]
-static LARGE: LazyLock<Arc<Image>> =
-    LazyLock::new(|| png(include_bytes!("../assets/brand/arke-96.png")));
 
 fn png(bytes: &'static [u8]) -> Arc<Image> {
     Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))
@@ -33,7 +23,7 @@ pub(crate) fn sidebar_mark() -> impl IntoElement {
         .flex_none()
         .ml(theme::s_4())
         .mr(theme::s_8())
-        .child(img(SMALL.clone()).size(theme::icon()))
+        .child(img(LARGE.clone()).size(theme::icon()))
 }
 
 /// About page mark, shown next to the app name and version. 62 px: the drawing sits within its

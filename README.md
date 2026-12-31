@@ -107,15 +107,23 @@ English · Deutsch · Español · Français · Italiano · Polski · Português 
 
 </details>
 
+## Cloud folders, dates and updates
+
+- In **Settings → Sidebar and Home → Cloud folders**, choose a synced folder for iCloud Drive, Google Drive, OneDrive or Dropbox. Sign in through macOS or the provider’s Mac app first. Open any two locations in separate panes. Removing a shortcut leaves the files and the account alone.
+- In **Settings → Browsing → Date format**, choose short dates such as `Today 12:44`, `Yesterday 19:30` and `15.03.26`, or full timestamps such as `15.03.2026 19:30`.
+- In **About Folio**, check GitHub for a stable update. Folio verifies the ZIP against GitHub’s SHA-256. Select **Show in folder**, quit Folio, unzip the archive and replace Folio.app in Applications. This release adds the updater, so the first upgrade from 0.1.2 is manual.
+
+[Release history](CHANGELOG.md) · [Report a problem or suggest an idea](https://github.com/HapochkaV/Folio/issues/new/choose) · [Adaptations from Arke](docs/UPSTREAM_SYNC.md)
+
 ## Installation
 
-1. Download **Folio-0.1.2-macOS-arm64.zip** from the [GitHub release](https://github.com/HapochkaV/Folio/releases/tag/0.1.2).
+1. Download **Folio-0.1.3-macOS-arm64.zip** from the [GitHub release](https://github.com/HapochkaV/Folio/releases/tag/0.1.3).
 2. Unzip it and drag **Folio.app** to **Applications**.
 3. On a Mac with **Apple silicon**, open **Folio.app** from **Applications**.
 
 ### If Apple can’t verify Folio
 
-Folio 0.1.2 has an ad hoc signature and hasn’t been notarized by Apple. These steps apply only if macOS says Apple can’t verify that Folio is free of malware.
+Folio 0.1.3 has an ad hoc signature and hasn’t been notarized by Apple. These steps apply only if macOS says Apple can’t verify that Folio is free of malware.
 
 **Stop if macOS says the app is damaged or will harm your Mac.** [Apple explains the different warnings](https://support.apple.com/en-us/102445).
 
@@ -128,10 +136,10 @@ Folio 0.1.2 has an ad hoc signature and hasn’t been notarized by Apple. These 
 <details>
 <summary><strong>How to check the ZIP in Terminal</strong></summary>
 
-For the original filename in Downloads, run the command below. Compare the full result with the [release checksum](https://github.com/HapochkaV/Folio/releases/tag/0.1.2).
+For the original filename in Downloads, run the command below. Compare the full result with the [release checksum](https://github.com/HapochkaV/Folio/releases/tag/0.1.3).
 
 ```sh
-shasum -a 256 "$HOME/Downloads/Folio-0.1.2-macOS-arm64.zip"
+shasum -a 256 "$HOME/Downloads/Folio-0.1.3-macOS-arm64.zip"
 ```
 
 </details>

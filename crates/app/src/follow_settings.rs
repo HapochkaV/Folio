@@ -419,6 +419,18 @@ pub(crate) fn follow_update_route(store: &gpui::Entity<settings::SettingsStore>,
 }
 
 pub(crate) fn follow_language_setting(store: &gpui::Entity<settings::SettingsStore>, cx: &mut App) {
+    #[cfg(target_os = "macos")]
+    {
+        let mut folders = store.read(cx).settings.cloud_folders.clone();
+        cx.observe(store, move |store, cx| {
+            let current = &store.read(cx).settings.cloud_folders;
+            if *current != folders {
+                folders.clone_from(current);
+                cx.defer(crate::workspace::reload_places_everywhere);
+            }
+        })
+        .detach();
+    }
     let mut applied: Option<settings::Language> = None;
     cx.observe(store, move |store, cx| {
         let language = store.read(cx).settings.language;
@@ -469,6 +481,9 @@ fn apply_language(locale: &str, cx: &mut App) {
     }
     if *rust_i18n::locale() != *locale {
         rust_i18n::set_locale(locale);
+        // Resolve system folder names after the new catalogue is active.
+        #[cfg(target_os = "macos")]
+        cx.defer(crate::workspace::reload_places_everywhere);
         arke_core::format::language_changed();
         changed = true;
     }

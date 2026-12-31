@@ -26,7 +26,7 @@ fn main() {
             .flag("-fobjc-arc")
             .flag("-fblocks")
             .compile("arke_macos");
-        for framework in ["AppKit", "PDFKit", "UniformTypeIdentifiers"] {
+        for framework in ["AppKit", "PDFKit", "UniformTypeIdentifiers", "CoreServices"] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }
     }

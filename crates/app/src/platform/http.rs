@@ -6,7 +6,11 @@ pub(crate) use arke_platform::http::HttpError;
 
 /// What Arke's requests call themselves (the User-Agent): `Arke/<version>`.
 pub(super) fn user_agent() -> String {
-    format!("Arke/{}", crate::build_info::VERSION)
+    format!(
+        "{}/{}",
+        crate::build_info::DISPLAY_NAME,
+        crate::build_info::VERSION
+    )
 }
 
 // Where Arke isn't ported: every request fails.

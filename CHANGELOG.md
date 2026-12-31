@@ -1,5 +1,18 @@
 # Changelog · Folio for macOS
 
+## 0.1.3 (2026-12-31)
+
+### Added
+
+- Choose synced iCloud Drive, Google Drive, OneDrive or Dropbox folders in Sidebar and Home. Each shortcut opens in either pane. Sync and sign-in stay with the provider.
+- Check stable GitHub releases in About and download a SHA-256-verified ZIP for your Mac. Finish the replacement in Finder. About also links to stars and feedback.
+
+### Fixed
+
+- Short dates use local calendar days for Today and Yesterday, followed by the 24-hour time. Older dates use DD.MM.YY. Full mode keeps DD.MM.YYYY HH:mm.
+- Reopen all closed tabs in this window, browse branches beyond 500 folders, and refresh sidebar names after a language change. Adapted from Arke 0.15.1 and 0.15.2.
+- Clarified the English Finder permission request for reading Trash contents.
+
 ## 0.1.2 (2026-12-21)
 
 ### Added

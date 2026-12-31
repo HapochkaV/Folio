@@ -407,3 +407,53 @@ impl SettingsPanel {
         .detach();
     }
 }
+
+#[cfg(target_os = "macos")]
+pub(super) fn cloud(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    use crate::platform::cloud::{PROVIDERS, start_folder};
+    let mut body = gpui::div().flex().flex_col();
+    for (provider, pick_id, remove_id) in PROVIDERS {
+        let current = p.s.cloud_folders.get(provider).cloned();
+        let initial = current.clone();
+        let browse = text_button(pick_id, t!("settings.browse"), move |_, _, cx| {
+            let initial = initial.clone().or_else(|| start_folder(provider));
+            if let Ok(Some(path)) = arke_platform::macos::pick_folder(provider, initial.as_deref())
+            {
+                set(cx, |s| {
+                    s.cloud_folders.retain(|_, existing| existing != &path);
+                    s.cloud_folders.insert(provider.to_owned(), path);
+                });
+            }
+        });
+        let buttons = if current.is_some() {
+            two_controls(
+                text_button(remove_id, t!("openwith.remove"), move |_, _, cx| {
+                    set(cx, |s| {
+                        s.cloud_folders.remove(provider);
+                    });
+                }),
+                theme::s_8(),
+                browse,
+            )
+        } else {
+            browse
+        };
+        body = body.child(sub_row_with(
+            Cow::Borrowed(provider),
+            current.map(|dir| Cow::Owned(dir.display().to_string())),
+            buttons,
+        ));
+    }
+    super::rows::expander(
+        "mac-cloud",
+        Icon::Cloud,
+        t!("mac.cloud"),
+        t!("mac.cloud_desc"),
+        gpui::div()
+            .child(p.s.cloud_folders.len().to_string())
+            .into_any_element(),
+        p.panel.expanded.contains("mac-cloud"),
+        body.into_any_element(),
+        cx,
+    )
+}

@@ -76,8 +76,8 @@ pub(super) struct DriveSpace {
     /// Free and total bytes, for the row's tooltip.
     bytes: (u64, u64),
 }
-/// Max subfolders listed per folder; past that a tree is not useful.
-const TREE_MAX_CHILDREN: usize = 500;
+/// Limit eager disk probes only. Larger branches resolve their chevrons on expansion.
+const EAGER_LEAF_LIMIT: usize = 500;
 
 /// Subfolders of a tree node; `None` while listing.
 type TreeChildren = Option<Rc<[PathBuf]>>;
@@ -322,7 +322,6 @@ impl Tree {
     fn appeared(&mut self, dir: &Path, path: PathBuf) -> bool {
         let mut changed = self.leaf.remove(dir);
         if let Some(Some(list)) = self.children.get_mut(dir)
-            && list.len() < TREE_MAX_CHILDREN
             && !list.contains(&path)
         {
             let key = |p: &Path| display_name(p).to_lowercase();
@@ -1135,17 +1134,16 @@ fn list_subfolders(
         .into_iter()
         .filter(|e| e.is_dir_like() && !hiding.conceals(e))
         .map(|e| arke_core::site::canonical(dir.join(&*e.name)))
-        .take(TREE_MAX_CHILDREN)
         .collect();
     // Same case-insensitive natural order as the file list.
-    dirs.sort_by(|a, b| {
-        arke_core::sort::natural_cmp(
-            &display_name(a).to_lowercase(),
-            &display_name(b).to_lowercase(),
-        )
-    });
+    let mut keyed: Vec<_> = dirs
+        .drain(..)
+        .map(|path| (display_name(&path).to_lowercase(), path))
+        .collect();
+    keyed.sort_by(|a, b| arke_core::sort::natural_cmp(&a.0, &b.0));
+    dirs.extend(keyed.into_iter().map(|(_, path)| path));
     // Subfolders without nested folders get no chevron.
-    let leaves = if local {
+    let leaves = if local && dirs.len() <= EAGER_LEAF_LIMIT {
         dirs.iter()
             .filter(|d| !has_subfolder(fs, d, hiding))
             .cloned()
@@ -1740,11 +1738,40 @@ mod tests {
     #[test]
     fn mac_applications_are_tree_locations_and_not_default_favorites() {
         let kind = PlaceKind::Folder(KnownFolder::Applications);
-        let places = [place("/Applications", kind), place("/System/Applications", kind)];
+        let places = [
+            place("/Applications", kind),
+            place("/System/Applications", kind),
+        ];
         assert_eq!(this_pc_count(&places, false), 2);
         assert_eq!(this_pc_count(&places, true), 2);
-        assert!(crate::settings::Settings::default().tiles(&places).is_empty());
+        assert!(
+            crate::settings::Settings::default()
+                .tiles(&places)
+                .is_empty()
+        );
         assert!(PlaceKind::Folder(KnownFolder::Desktop).default_favorite());
+    }
+
+    #[test]
+    fn mac_tree_keeps_more_than_500_folders() {
+        use arke_core::{Entry, EntryKind};
+        let fs = arke_core::fake::FakeFs::new();
+        fs.insert_dir(
+            "/Cloud",
+            (1..=510)
+                .rev()
+                .map(|n| Entry::new(format!("Project {n}"), EntryKind::Dir, 0, None, 0))
+                .collect(),
+        );
+        let (dirs, _) = list_subfolders(
+            fs.as_ref(),
+            None,
+            Path::new("/Cloud"),
+            true,
+            Hiding::default(),
+        );
+        assert_eq!(dirs.len(), 510);
+        assert!(dirs[509].ends_with("Project 510"));
     }
 
     /// In an archive the tree stays on the folder the archive is in.

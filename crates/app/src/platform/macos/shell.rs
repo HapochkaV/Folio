@@ -54,6 +54,19 @@ fn calendar(t: LocalTime, with_time: bool) -> String {
     }
 }
 
+// Compare local calendar days, including across DST and New Year.
+fn smart_date(t: LocalTime, now: LocalTime) -> String {
+    let day = |v: LocalTime| {
+        arke_core::time::days_from_civil(i64::from(v.year), i64::from(v.month), i64::from(v.day))
+    };
+    let clock = || format!("{:02}:{:02}", t.hour, t.minute);
+    match day(now) - day(t) {
+        0 => t!("time.today", time = clock()).into_owned(),
+        1 => t!("time.yesterday", time = clock()).into_owned(),
+        _ => format!("{:02}.{:02}.{:02}", t.day, t.month, t.year.rem_euclid(100)),
+    }
+}
+
 impl Shell for SystemShell {
     fn file_details(&self, path: &Path) -> crate::shell::FileDetails {
         use std::os::unix::fs::MetadataExt;
@@ -85,7 +98,9 @@ impl Shell for SystemShell {
     }
 
     fn format_time_short(&self, time: SystemTime) -> String {
-        local(time).map_or_default(|t| calendar(t, false))
+        local(time).map_or_default(|t| {
+            local(SystemTime::now()).map_or_else(|| calendar(t, false), |now| smart_date(t, now))
+        })
     }
 
     fn local_parts(&self, time: SystemTime) -> Option<[u16; 6]> {
@@ -409,7 +424,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mac_calendar_always_includes_the_year() {
+    fn mac_calendar_formats_local_days() {
         let t = local(UNIX_EPOCH - std::time::Duration::from_millis(1)).unwrap();
         assert_eq!(t.second, 59);
         let t = LocalTime {
@@ -422,9 +437,20 @@ mod tests {
         };
         assert_eq!(calendar(t, false), "07.03.2026");
         assert_eq!(calendar(t, true), "07.03.2026 09:05");
-        let now = SystemTime::now();
-        let date = SystemShell.format_time_short(now);
-        assert_eq!(date.len(), 10);
-        assert!(SystemShell.format_time(now).starts_with(&date));
+        assert_eq!(smart_date(t, t), t!("time.today", time = "09:05"));
+        assert_eq!(smart_date(t, LocalTime { day: 9, ..t }), "07.03.26");
+        let jan = LocalTime {
+            day: 1,
+            month: 1,
+            ..t
+        };
+        let dec = LocalTime {
+            day: 31,
+            month: 12,
+            year: 2025,
+            ..t
+        };
+        assert_eq!(smart_date(dec, jan), t!("time.yesterday", time = "09:05"));
+        assert_eq!(smart_date(jan, dec), "01.01.26");
     }
 }

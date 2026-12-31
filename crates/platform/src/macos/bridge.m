@@ -1,10 +1,23 @@
 // AppKit objects stay on this side of the boundary. All returned buffers belong to the caller.
 #import <AppKit/AppKit.h>
+#import <CoreServices/CoreServices.h>
 #import <PDFKit/PDFKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static NSURL *fileURL(const char *path) {
     return [NSURL fileURLWithFileSystemRepresentation:path isDirectory:NO relativeToURL:nil];
+}
+
+bool folio_quarantine(const char *path, const char *source) {
+    @autoreleasepool {
+        NSDictionary *properties = @{
+            (__bridge NSString *)kLSQuarantineTypeKey: (__bridge NSString *)kLSQuarantineTypeWebDownload,
+            (__bridge NSString *)kLSQuarantineDataURLKey: [NSURL URLWithString:@(source)],
+            (__bridge NSString *)kLSQuarantineAgentNameKey: @"Folio",
+            (__bridge NSString *)kLSQuarantineTimeStampKey: NSDate.date
+        };
+        return [fileURL(path) setResourceValue:properties forKey:NSURLQuarantinePropertiesKey error:nil];
+    }
 }
 
 char *arke_trash(const char *path, char **message) {
@@ -35,7 +48,11 @@ char *arke_pick(const char *title, const char *folder, const char *patterns) {
             NSOpenPanel *dialog = [NSOpenPanel openPanel];
             dialog.title = @(title);
             if (folder) dialog.directoryURL = fileURL(folder);
-            if (@available(macOS 11.0, *)) {
+            if (!patterns) {
+                dialog.canChooseDirectories = YES;
+                dialog.canChooseFiles = NO;
+                dialog.canCreateDirectories = NO;
+            } else if (@available(macOS 11.0, *)) {
                 NSMutableArray *types = [NSMutableArray array];
                 for (NSString *pattern in [@(patterns) componentsSeparatedByString:@";"]) {
                     if (![pattern hasPrefix:@"*."] || [pattern isEqual:@"*.*"]) continue;
