@@ -18,6 +18,8 @@
 
 rust_i18n::i18n!("locales", fallback = "en");
 
+#[cfg(target_os = "macos")]
+pub mod cloud;
 pub mod creds;
 pub mod dav;
 pub mod error;

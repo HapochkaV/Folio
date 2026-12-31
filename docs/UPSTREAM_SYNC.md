@@ -1,3 +1,7 @@
+# Folio 0.1.4 · macOS arm64 · 31.12.2026
+
+В этой версии исправлено подключение облачных сервисов в Folio. Google Drive, OneDrive и Dropbox используют вход в браузере через встроенный [rclone](https://rclone.org/). iCloud Drive использует системную учётную запись Apple. [Настройка и ограничения](CLOUD.md). Версия основы Arke не менялась.
+
 # Folio 0.1.3 · macOS arm64 · 31.12.2026
 
 Сравнение с публичной Folio 0.1.2. Просмотрены стабильные выпуски [Arke 0.14.2](https://github.com/Koimsurai/Arke/releases/tag/v0.14.2), [0.15.0](https://github.com/Koimsurai/Arke/releases/tag/v0.15.0), [0.15.1](https://github.com/Koimsurai/Arke/releases/tag/v0.15.1) и [0.15.2](https://github.com/Koimsurai/Arke/releases/tag/v0.15.2). Взяты отдельные изменения поведения. Основа остаётся Arke 0.14.0 с адаптациями Folio. Механизмы установки Windows и Linux не переносятся.

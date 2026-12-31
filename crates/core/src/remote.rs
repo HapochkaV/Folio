@@ -19,6 +19,9 @@ use std::path::{Path, PathBuf};
 pub enum Scheme {
     /// SSH file transfer (`sftp://`).
     Sftp,
+    /// An account authorized in Folio. Files are fetched on demand.
+    #[cfg(target_os = "macos")]
+    Cloud,
     /// WebDAV over plain HTTP (`http://`).
     Dav,
     /// WebDAV over HTTPS (`https://`).
@@ -33,6 +36,8 @@ impl Scheme {
     /// Port used when the URL names none.
     pub const fn default_port(self) -> u16 {
         match self {
+            #[cfg(target_os = "macos")]
+            Self::Cloud => 0,
             Self::Sftp => 22,
             Self::Dav => 80,
             Self::Davs => 443,
@@ -45,6 +50,8 @@ impl Scheme {
     /// URL scheme as written in the canonical form.
     pub const fn as_str(self) -> &'static str {
         match self {
+            #[cfg(target_os = "macos")]
+            Self::Cloud => "cloud",
             Self::Sftp => "sftp",
             Self::Dav => "http",
             Self::Davs => "https",
@@ -79,6 +86,8 @@ impl Scheme {
             "http" | "dav" | "webdav" => Some(Self::Dav),
             "https" | "davs" | "webdavs" => Some(Self::Davs),
             "mtp" => Some(Self::Mtp),
+            #[cfg(target_os = "macos")]
+            "cloud" => Some(Self::Cloud),
             "ftp" => Some(Self::Ftp),
             _ => None,
         }
@@ -252,6 +261,10 @@ impl RemoteUrl {
             None | Some("") => scheme.default_port(),
             Some(p) => p.parse::<u16>().ok().filter(|p| *p != 0)?,
         };
+        #[cfg(target_os = "macos")]
+        if scheme == Scheme::Cloud && (user.is_some() || port != 0) {
+            return None;
+        }
         let path = if decode {
             percent_decode(raw_path)
         } else {

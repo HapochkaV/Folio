@@ -14,6 +14,7 @@ Changes include the macOS port, application identity, interface, documentation a
 Further modified on 2026-12-20 for macOS menus, properties, tab pairing, gestures and dates.
 Modified on 2026-12-21 for native file dragging and selected fixes from Arke 0.14.1.
 Modified on 2026-12-31 for cloud folder shortcuts, dates, GitHub updates and selected Arke 0.15 fixes.
+Modified on 2026-12-31 for cloud connections using a separate rclone v1.76.1 helper (MIT).
 Upstream https://github.com/Koimsurai/Arke
 Corresponding source https://github.com/HapochkaV/Folio
 GNU AGPL version 3 only. Distributed without warranty. See LICENSE.

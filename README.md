@@ -7,6 +7,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/HapochkaV/Folio/releases/latest"><strong>Download for Apple silicon ↓</strong></a> &nbsp; · &nbsp;
+  <a href="#cloud-accounts">Cloud accounts</a> &nbsp; · &nbsp;
   <a href="#installation">Install</a> &nbsp; · &nbsp;
   <a href="README.ru.md">Русский</a> &nbsp; · &nbsp;
   <a href="#project-and-license">Based on Arke</a>
@@ -64,6 +65,31 @@ Say you’re assembling a print order. You need to see which posters you’ve al
   </tr>
 </table>
 
+## Cloud accounts
+
+Open **Google Drive** in one pane and a folder on your Mac in the other. Copy files in either direction. Only the services you connect appear in the sidebar.
+
+1. Open **Settings → Sidebar and Home → Cloud accounts**.
+2. Click **Connect** beside **Google Drive**, **OneDrive** or **Dropbox**. Choose your account in the browser and review the permissions requested by [rclone](https://rclone.org/). For **iCloud Drive**, enable it in macOS first, then click **Connect** in Folio.
+3. Open the connected service under **Mac**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/cloud-drive-dark.png">
+  <img src="docs/images/folio/cloud-drive-light.png" width="100%" alt="Google Drive marked Connected in Settings and listed under Mac in the sidebar">
+</picture>
+
+<details>
+<summary>See the available services before connecting</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/folio/cloud-start-dark.png">
+  <img src="docs/images/folio/cloud-start-light.png" width="100%" alt="Cloud accounts in Folio with Connect buttons for iCloud Drive, Google Drive, OneDrive and Dropbox">
+</picture>
+
+</details>
+
+**Upgrading from 0.1.3?** If you added a sync folder, click **Disconnect** beside that shortcut, then **Connect** to sign in. Your files stay in place. [Account permissions and transfer limits](docs/CLOUD.md)
+
 ## Search across a project
 
 Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>F</kbd> to search a folder and its subfolders. Here, `poster` finds nine images across three collections. The **Location** column tells you which folder each came from. Select a result to check the artwork while the list stays in view.
@@ -107,23 +133,22 @@ English · Deutsch · Español · Français · Italiano · Polski · Português 
 
 </details>
 
-## Cloud folders, dates and updates
+## Dates and updates
 
-- In **Settings → Sidebar and Home → Cloud folders**, choose a synced folder for iCloud Drive, Google Drive, OneDrive or Dropbox. Sign in through macOS or the provider’s Mac app first. Open any two locations in separate panes. Removing a shortcut leaves the files and the account alone.
 - In **Settings → Browsing → Date format**, choose short dates such as `Today 12:44`, `Yesterday 19:30` and `15.03.26`, or full timestamps such as `15.03.2026 19:30`.
-- In **About Folio**, check GitHub for a stable update. Folio verifies the ZIP against GitHub’s SHA-256. Select **Show in folder**, quit Folio, unzip the archive and replace Folio.app in Applications. This release adds the updater, so the first upgrade from 0.1.2 is manual.
+- In **About Folio**, check GitHub for a stable update. Folio verifies the ZIP against GitHub’s SHA-256. Select **Show in folder**, quit Folio, unzip the archive and replace Folio.app in Applications. If you’re on 0.1.2, install the update manually.
 
 [Release history](CHANGELOG.md) · [Report a problem or suggest an idea](https://github.com/HapochkaV/Folio/issues/new/choose) · [Adaptations from Arke](docs/UPSTREAM_SYNC.md)
 
 ## Installation
 
-1. Download **Folio-0.1.3-macOS-arm64.zip** from the [GitHub release](https://github.com/HapochkaV/Folio/releases/tag/0.1.3).
+1. Download **Folio-0.1.4-macOS-arm64.zip** from the [GitHub release](https://github.com/HapochkaV/Folio/releases/tag/0.1.4).
 2. Unzip it and drag **Folio.app** to **Applications**.
 3. On a Mac with **Apple silicon**, open **Folio.app** from **Applications**.
 
 ### If Apple can’t verify Folio
 
-Folio 0.1.3 has an ad hoc signature and hasn’t been notarized by Apple. These steps apply only if macOS says Apple can’t verify that Folio is free of malware.
+Folio 0.1.4 has an ad hoc signature and hasn’t been notarized by Apple. These steps apply only if macOS says Apple can’t verify that Folio is free of malware.
 
 **Stop if macOS says the app is damaged or will harm your Mac.** [Apple explains the different warnings](https://support.apple.com/en-us/102445).
 
@@ -136,10 +161,10 @@ Folio 0.1.3 has an ad hoc signature and hasn’t been notarized by Apple. These 
 <details>
 <summary><strong>How to check the ZIP in Terminal</strong></summary>
 
-For the original filename in Downloads, run the command below. Compare the full result with the [release checksum](https://github.com/HapochkaV/Folio/releases/tag/0.1.3).
+For the original filename in Downloads, run the command below. Compare the full result with the [release checksum](https://github.com/HapochkaV/Folio/releases/tag/0.1.4).
 
 ```sh
-shasum -a 256 "$HOME/Downloads/Folio-0.1.3-macOS-arm64.zip"
+shasum -a 256 "$HOME/Downloads/Folio-0.1.4-macOS-arm64.zip"
 ```
 
 </details>

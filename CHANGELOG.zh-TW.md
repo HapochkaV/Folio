@@ -1,5 +1,10 @@
 # 更新紀錄 · Folio for macOS
 
+## 0.1.4 (2026-12-31)
+
+- 修正 0.1.3 只能選擇本機同步資料夾的問題。現在可透過內建的 rclone 在瀏覽器中登入 Google Drive、OneDrive 和 Dropbox。iCloud Drive 使用 Mac 上的 Apple 帳號。
+- 可在任一窗格瀏覽雲端檔案並與本機互相複製。原有的資料夾捷徑會保留，中斷後可重新連線以登入。
+
 ## 0.1.3 (2026-12-31)
 
 - 在側邊欄設定中選擇 iCloud Drive、Google Drive、OneDrive 或 Dropbox 的同步資料夾。

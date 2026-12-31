@@ -409,40 +409,119 @@ impl SettingsPanel {
 }
 
 #[cfg(target_os = "macos")]
+#[derive(Default)]
+struct CloudJob {
+    active: Option<(&'static str, std::sync::Arc<std::sync::atomic::AtomicBool>)>,
+    failed: Option<(&'static str, String)>,
+}
+#[cfg(target_os = "macos")]
+impl gpui::Global for CloudJob {}
+
+#[cfg(target_os = "macos")]
+fn toggle_cloud(provider: &'static str, current: Option<std::path::PathBuf>, cx: &mut gpui::App) {
+    use crate::platform::cloud;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    let job = cx.default_global::<CloudJob>();
+    if let Some((name, cancel)) = &job.active {
+        if *name == provider {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        return;
+    }
+    let cancel = Arc::new(AtomicBool::new(false));
+    job.active = Some((provider, cancel.clone()));
+    job.failed = None;
+    cx.refresh_windows();
+    let removing = current.is_some();
+    cx.spawn(async move |cx| {
+        let result= cx.background_spawn(async move {
+            if let Some(path)=current {
+                if let Some(url)=cloud::account(provider,&path){
+                    arke_remote::cloud::disconnect(&url)?;
+                }
+                return Ok(None);
+            }
+            if provider=="iCloud Drive" {
+                let Some(root)=cloud::icloud() else {
+                    let _=std::process::Command::new("/usr/bin/open")
+                        .arg("x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings:icloud").spawn();
+                    return Err(arke_remote::RemoteError::Denied);
+                };
+                return Ok(Some(root));
+            }
+            arke_remote::cloud::connect(provider,&cancel).map(Some)
+        }).await;
+        cx.update(|cx|{
+            let job=cx.default_global::<CloudJob>();
+            job.active=None;
+            match result {
+                Ok(next)=>set(cx,|s|{
+                    if let Some(path)=next {
+                        s.set_place_hidden(&path,false);
+                        s.cloud_folders.insert(provider.into(),path);
+                    }else{
+                        s.cloud_folders.remove(provider);
+                    }
+                }),
+                Err(arke_remote::RemoteError::Cancelled)=>{},
+                Err(e)=>{
+                    let message=if removing {t!("net.disconnect_failed",name=provider,error=e.to_string()).into_owned()}
+                        else if provider=="iCloud Drive" {t!("mac.icloud_help").into_owned()}
+                        else {format!("{} · {}",t!("net.failed"),e)};
+                    job.failed=Some((provider,message));
+                }
+            }
+            cx.refresh_windows();
+        });
+    }).detach();
+}
+
+#[cfg(target_os = "macos")]
 pub(super) fn cloud(p: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
-    use crate::platform::cloud::{PROVIDERS, start_folder};
+    use crate::platform::cloud::{PROVIDERS, account};
     let mut body = gpui::div().flex().flex_col();
+    let job = cx.try_global::<CloudJob>();
+    let busy = job.and_then(|j| j.active.as_ref().map(|(name, _)| *name));
     for (provider, pick_id, remove_id) in PROVIDERS {
         let current = p.s.cloud_folders.get(provider).cloned();
-        let initial = current.clone();
-        let browse = text_button(pick_id, t!("settings.browse"), move |_, _, cx| {
-            let initial = initial.clone().or_else(|| start_folder(provider));
-            if let Ok(Some(path)) = arke_platform::macos::pick_folder(provider, initial.as_deref())
-            {
-                set(cx, |s| {
-                    s.cloud_folders.retain(|_, existing| existing != &path);
-                    s.cloud_folders.insert(provider.to_owned(), path);
-                });
+        let linked = current.is_some();
+        let active = busy == Some(provider);
+        let error = job
+            .and_then(|j| j.failed.as_ref())
+            .filter(|(name, _)| *name == provider);
+        let info = if let Some((_, msg)) = error {
+            Some(Cow::Owned(msg.clone()))
+        } else if active {
+            Some(t!("net.connecting"))
+        } else if let Some(path) = current.as_ref() {
+            if account(provider, path).is_some() {
+                Some(t!("mac.connected"))
+            } else {
+                Some(Cow::Owned(path.display().to_string()))
             }
-        });
-        let buttons = if current.is_some() {
-            two_controls(
-                text_button(remove_id, t!("openwith.remove"), move |_, _, cx| {
-                    set(cx, |s| {
-                        s.cloud_folders.remove(provider);
-                    });
-                }),
-                theme::s_8(),
-                browse,
-            )
         } else {
-            browse
+            None
         };
-        body = body.child(sub_row_with(
-            Cow::Borrowed(provider),
-            current.map(|dir| Cow::Owned(dir.display().to_string())),
-            buttons,
-        ));
+        let button = if busy.is_some() && (!active || linked) {
+            gpui::div().into_any_element()
+        } else {
+            let label = if active {
+                t!("confirm.cancel")
+            } else if linked {
+                t!("mac.disconnect")
+            } else {
+                t!("net.map_ok")
+            };
+            text_button(
+                if linked { remove_id } else { pick_id },
+                label,
+                move |_, _, cx| toggle_cloud(provider, current.clone(), cx),
+            )
+        };
+        body = body.child(sub_row_with(Cow::Borrowed(provider), info, button));
     }
     super::rows::expander(
         "mac-cloud",

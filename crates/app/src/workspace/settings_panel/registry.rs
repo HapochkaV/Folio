@@ -1172,9 +1172,7 @@ pub(super) static ROWS: &[Row] = &[
         "OneDrive",
         "File Provider",
     ])
-    .holds(plain!(cloud_folders, |s| std::borrow::Cow::Owned(
-        s.cloud_folders.len().to_string()
-    ))),
+    .holds(Holds::UserData),
     // File operations.
     Row::new(
         (P::FileOps, G::Copy, 10),

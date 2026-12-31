@@ -978,7 +978,7 @@ pub(crate) struct Settings {
     pub(crate) version: u32,
     /// Pinned folders that do not fit on the tiles: the list under the tiles, in user order.
     pub(crate) pinned: Vec<PathBuf>,
-    /// File Provider folders explicitly picked by the user, keyed by service.
+    /// Authorized cloud roots and legacy local shortcuts. Credentials never go in settings.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(crate) cloud_folders: std::collections::BTreeMap<String, PathBuf>,
     /// Favorites that are files (#348, #375), in `pinned` with the folders: their rows open the

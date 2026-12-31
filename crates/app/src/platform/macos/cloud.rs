@@ -1,4 +1,4 @@
-//! User-selected File Provider locations. Sync and authentication stay with macOS and the provider.
+//! Only selected cloud accounts are listed. Keep existing local shortcuts until explicitly removed.
 use crate::settings::Settings;
 use crate::shell::{Place, PlaceKind};
 use std::path::PathBuf;
@@ -10,33 +10,20 @@ pub(crate) const PROVIDERS: [(&str, &str, &str); 4] = [
     ("Dropbox", "pick-dropbox", "remove-dropbox"),
 ];
 
-pub(crate) fn start_folder(provider: &str) -> Option<PathBuf> {
-    let home = arke_platform::paths::home();
-    if provider == "iCloud Drive" {
-        let root = home.join("Library/Mobile Documents/com~apple~CloudDocs");
-        return root.is_dir().then_some(root);
-    }
-    let root = home.join("Library/CloudStorage");
-    let prefix = provider.replace(' ', "").to_lowercase();
-    let mut roots = std::fs::read_dir(&root).ok()?.flatten().filter(|e| {
-        e.file_name()
-            .to_string_lossy()
-            .replace(' ', "")
-            .to_lowercase()
-            .starts_with(&prefix)
-            && e.path().is_dir()
-    });
-    // Never guess which account the user wants.
-    match (roots.next(), roots.next()) {
-        (Some(entry), None) => Some(entry.path()),
-        _ => Some(root),
-    }
+pub(crate) fn icloud() -> Option<PathBuf> {
+    let root = arke_platform::paths::home().join("Library/Mobile Documents/com~apple~CloudDocs");
+    root.is_dir().then_some(root)
+}
+
+pub(crate) fn account(label: &str, path: &std::path::Path) -> Option<arke_core::remote::RemoteUrl> {
+    arke_core::remote::RemoteUrl::from_path(path)
+        .filter(|url| url.is_root() && arke_remote::cloud::provider(url) == Some(label))
 }
 
 pub(crate) fn append_places(places: &mut Vec<Place>, settings: &Settings) {
     for (label, _, _) in PROVIDERS {
         if let Some(path) = settings.cloud_folders.get(label)
-            && path.is_absolute()
+            && (path.is_absolute() || account(label, path).is_some())
             && !places.iter().any(|p| p.path == *path)
         {
             places.push(Place {
@@ -61,10 +48,15 @@ mod tests {
             s.cloud_folders
                 .insert(label.into(), PathBuf::from("/Cloud").join(label));
         }
+        s.cloud_folders.insert(
+            "Google Drive".into(),
+            "cloud://drive-0123456789abcdef".into(),
+        );
         let restored = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
         append_places(&mut places, &restored);
         append_places(&mut places, &restored);
         assert_eq!(places.len(), 4);
+        assert!(arke_core::site::off_disk(&places[1].path));
         assert!(places.iter().all(|p| p.kind == PlaceKind::Cloud));
     }
 }

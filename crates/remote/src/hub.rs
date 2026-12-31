@@ -442,6 +442,10 @@ impl Remotes {
 
     /// The folder's items as the server or device gives them.
     fn list_as_given(&self, url: &RemoteUrl) -> RemoteResult<Vec<Entry>> {
+        #[cfg(target_os = "macos")]
+        if url.scheme == Scheme::Cloud {
+            return crate::cloud::list(url);
+        }
         if url.scheme.is_mtp() {
             let objects = self.portable.list(&url.host, &url.path);
             if matches!(objects, Err(RemoteError::DeviceGone)) {
@@ -466,6 +470,10 @@ impl Remotes {
 
     /// One item.
     pub fn stat(&self, url: &RemoteUrl) -> RemoteResult<Entry> {
+        #[cfg(target_os = "macos")]
+        if url.scheme == Scheme::Cloud {
+            return crate::cloud::stat(url);
+        }
         if url.scheme.is_mtp() {
             return Ok(self.portable.stat(&url.host, &url.path)?.entry());
         }
@@ -484,6 +492,10 @@ impl Remotes {
 
     /// Up to `len` bytes from the start of a file (text previews).
     pub fn read_head(&self, url: &RemoteUrl, len: u64) -> RemoteResult<Vec<u8>> {
+        #[cfg(target_os = "macos")]
+        if url.scheme == Scheme::Cloud {
+            return crate::cloud::read_head(url, len);
+        }
         if url.scheme.is_mtp() {
             let mut out = Vec::new();
             self.portable
@@ -507,6 +519,10 @@ impl Remotes {
 
     /// Creates a folder.
     pub fn mkdir(&self, url: &RemoteUrl) -> RemoteResult<()> {
+        #[cfg(target_os = "macos")]
+        if url.scheme == Scheme::Cloud {
+            return crate::cloud::mkdir(url);
+        }
         if url.scheme.is_mtp() {
             return self.phone_mkdir(url);
         }
@@ -535,6 +551,10 @@ impl Remotes {
     /// can't move between its folders itself ([`Self::moves_on_device`]), a move is refused
     /// ([`RemoteError::Unsupported`]): the caller copies by way of the PC.
     pub fn rename(&self, from: &RemoteUrl, to: &RemoteUrl) -> RemoteResult<()> {
+        #[cfg(target_os = "macos")]
+        if from.scheme == Scheme::Cloud {
+            return crate::cloud::rename(from, to);
+        }
         if from.scheme.is_mtp() {
             return self.phone_rename(from, to);
         }
@@ -557,6 +577,10 @@ impl Remotes {
     /// Deletes permanently (folders with everything in them). There is no recycle bin on a
     /// server: the caller must have confirmed.
     pub fn delete(&self, url: &RemoteUrl, sink: &dyn TransferSink) -> RemoteResult<()> {
+        #[cfg(target_os = "macos")]
+        if url.scheme == Scheme::Cloud {
+            return crate::cloud::delete(url, sink);
+        }
         if url.scheme.is_mtp() {
             self.phone_may_delete(url)?;
         }
@@ -670,6 +694,10 @@ impl Remotes {
         out: &mut dyn std::io::Write,
         sink: &dyn TransferSink,
     ) -> RemoteResult<()> {
+        #[cfg(target_os = "macos")]
+        if url.scheme == Scheme::Cloud {
+            return crate::cloud::download(url, out, sink);
+        }
         if url.scheme.is_mtp() {
             return self
                 .portable
@@ -719,6 +747,10 @@ impl Remotes {
         len: u64,
         sink: &dyn TransferSink,
     ) -> RemoteResult<()> {
+        #[cfg(target_os = "macos")]
+        if url.scheme == Scheme::Cloud {
+            return crate::cloud::upload(url, reader, len, sink);
+        }
         let _ = source;
         if url.scheme.is_mtp() {
             return self.phone_upload(url, reader, len, sink);

@@ -1,5 +1,10 @@
 # Changelog · Folio for macOS
 
+## 0.1.4 (2026-12-31)
+
+- Fixed cloud setup. In 0.1.3, Browse only linked a local sync folder. Connect now opens browser sign-in for Google Drive, OneDrive and Dropbox through bundled rclone. iCloud Drive uses the Apple Account on this Mac.
+- Browse a connected drive in either pane and copy files to or from your Mac. Existing shortcuts keep working until disconnected. [See the setup guide](docs/CLOUD.md).
+
 ## 0.1.3 (2026-12-31)
 
 ### Added
